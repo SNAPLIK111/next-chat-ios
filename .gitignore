@@ -1,0 +1,5 @@
+node_modules/
+data/
+ios/
+.DS_Store
+*.log

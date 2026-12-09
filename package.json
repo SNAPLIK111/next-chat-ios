@@ -1,0 +1,22 @@
+{
+  "name": "next-chat",
+  "version": "1.0.0",
+  "description": "NEXT CHAT — мессенджер (сервер + веб-клиент)",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.5.0",
+    "express": "^4.21.0",
+    "ws": "^8.18.0",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3"
+  }
+}
