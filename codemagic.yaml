@@ -33,7 +33,7 @@ workflows:
   nextchat_android_apk:
     name: NEXT CHAT Android APK
     max_build_duration: 60
-    instance_type: linux_x2
+    instance_type: mac_mini_m2
     environment:
       node: 22.21.1
       java: 21
@@ -46,7 +46,7 @@ workflows:
         script: npx cap sync android
       - name: Add microphone permissions
         script: |
-          sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          perl -pi -e 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application|' android/app/src/main/AndroidManifest.xml
       - name: Build APK
         script: |
           cd android
