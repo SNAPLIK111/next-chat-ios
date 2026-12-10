@@ -1,3 +1,35 @@
+workflows:
+  nextchat_ios_adhoc:
+    name: NEXT CHAT iOS Ad Hoc IPA
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      ios_signing:
+        distribution_type: ad_hoc
+        bundle_identifier: com.nextchat.app
+      xcode: latest
+      node: 22.21.1
+    scripts:
+      - name: Install npm dependencies
+        script: npm install
+      - name: Generate the iOS project
+        script: npx cap add ios
+      - name: Sync Capacitor assets
+        script: npx cap sync ios
+      - name: Add microphone permission text
+        script: |
+          /usr/libexec/PlistBuddy -c 'Add :NSMicrophoneUsageDescription string NEXT CHAT uses the microphone for calls and voice messages.' ios/App/App/Info.plist
+      - name: Apply Ad Hoc signing profile
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: |
+          xcode-project build-ipa \
+            --project ios/App/App.xcodeproj \
+            --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
   nextchat_android_apk:
     name: NEXT CHAT Android APK
     max_build_duration: 60
