@@ -1,7 +1,6 @@
-// Только iOS-оболочка использует удалённый API. В обычном браузере сайт продолжает
-// работать с текущего домена. Замени адрес ниже на реальный адрес NEXT CHAT в Render.
+// Адрес сервера для приложений (iPhone/Android). В браузере используется текущий сайт.
 (() => {
-  if (window.location.protocol === 'capacitor:') {
-    window.NEXT_SERVER = 'https://nextchat-yz64.onrender.com';
-  }
+  const cap = window.Capacitor;
+  const native = window.location.protocol === 'capacitor:' || (cap && cap.isNativePlatform && cap.isNativePlatform());
+  if (native) window.NEXT_SERVER = 'https://nextchat-yz64.onrender.com';
 })();
