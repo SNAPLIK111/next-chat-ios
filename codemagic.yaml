@@ -29,7 +29,7 @@ workflows:
       ios_signing:
         distribution_type: ad_hoc
         bundle_identifier: com.nextchat.app
-      xcode: latest
+      xcode: 27.1
       node: 22.21.1
     scripts:
       - name: Install npm dependencies
