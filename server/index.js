@@ -175,47 +175,123 @@ function verifyPhoneRegistration(token) {
 }
 setInterval(() => { const now = Date.now(); for (const [k,v] of phoneRate) if (v.until <= now) phoneRate.delete(k); }, 5 * 60 * 1000);
 
-// ---- Подтверждение email через Resend API (HTTPS, без SMTP-порта) ----
-// Для теста можно использовать onboarding@resend.dev и адрес владельца аккаунта Resend.
-// Для публичной отправки на любые адреса настройте собственный подтверждённый домен в Resend.
+// ---- Отправка кодов подтверждения через Яндекс SMTP или Resend ----
 function normalizeEmail(value) {
   const email = S(value, 254).trim().toLowerCase();
   if (!/^[^\s@<>(),;:\\]+@[^\s@<>(),;:\\]+\.[a-z0-9-]{2,}$/i.test(email)) return "";
   return email;
 }
-function resendConfig() {
+function emailConfig() {
+  const smtpHost = S(process.env.SMTP_HOST, 200).trim();
+  const smtpUser = S(process.env.SMTP_USER, 254).trim();
+  const smtpPass = S(process.env.SMTP_PASS, 500).trim();
+  const smtpPort = Number(process.env.SMTP_PORT || 465);
+  const from = S(process.env.EMAIL_FROM || smtpUser, 254).trim();
+  if (smtpHost || smtpUser || smtpPass) {
+    if (!smtpHost || !smtpUser || !smtpPass || !from || !Number.isInteger(smtpPort) || smtpPort !== 465) return { type: "invalid-smtp" };
+    return { type: "smtp", host: smtpHost, port: smtpPort, user: smtpUser, pass: smtpPass, from };
+  }
   const apiKey = S(process.env.RESEND_API_KEY, 200).trim();
-  const from = S(process.env.EMAIL_FROM || "NEXT CHAT <onboarding@resend.dev>", 200).trim();
-  return apiKey && from ? { apiKey, from } : null;
+  if (apiKey) return { type: "resend", apiKey, from: S(process.env.EMAIL_FROM || "NEXT CHAT <onboarding@resend.dev>", 254).trim() };
+  return null;
+}
+function smtpAddress(from) {
+  const match = String(from).match(/<([^<>]+)>/);
+  return (match ? match[1] : from).trim();
+}
+function smtpReply(socket, state) {
+  return new Promise((resolve, reject) => {
+    if (state.replies.length) return resolve(state.replies.shift());
+    const waiter = { resolve, reject };
+    state.waiters.push(waiter);
+    if (state.error) { state.waiters.pop(); reject(state.error); }
+  });
+}
+async function sendSmtpMail(cfg, to, code) {
+  const tls = require("node:tls");
+  const socket = tls.connect({ host: cfg.host, port: cfg.port, servername: cfg.host });
+  const state = { buffer: "", lines: [], waiters: [], replies: [], error: null };
+  const fail = err => { state.error = err instanceof Error ? err : new Error(String(err)); while (state.waiters.length) state.waiters.shift().reject(state.error); };
+  socket.setEncoding("utf8");
+  socket.setTimeout(20000, () => socket.destroy(new Error("SMTP timeout")));
+  socket.on("error", fail);
+  socket.on("data", chunk => {
+    state.buffer += chunk;
+    let at;
+    while ((at = state.buffer.indexOf("\r\n")) >= 0) {
+      const line = state.buffer.slice(0, at); state.buffer = state.buffer.slice(at + 2); state.lines.push(line);
+      if (/^\d{3} /.test(line)) {
+        const lines = state.lines.splice(0); const waiter = state.waiters.shift();
+        const result = { code: Number(line.slice(0, 3)), text: lines.join("\n") };
+        if (waiter) waiter.resolve(result); else state.replies.push(result);
+      }
+    }
+  });
+  const reply = async expected => {
+    const r = await smtpReply(socket, state);
+    if (!expected.includes(r.code)) throw new Error("SMTP " + r.code + ": " + r.text.slice(0, 400));
+    return r;
+  };
+  const command = async (value, expected) => { socket.write(value + "\r\n"); return reply(expected); };
+  try {
+    await new Promise((resolve, reject) => { socket.once("secureConnect", resolve); socket.once("error", reject); });
+    await reply([220]);
+    await command("EHLO nextchat.local", [250]);
+    await command("AUTH LOGIN", [334]);
+    await command(Buffer.from(cfg.user).toString("base64"), [334]);
+    await command(Buffer.from(cfg.pass).toString("base64"), [235]);
+    const from = smtpAddress(cfg.from);
+    if (!/^[^\s<>]+@[^\s<>]+$/.test(from)) throw new Error("EMAIL_FROM должен быть адресом Яндекс Почты");
+    await command("MAIL FROM:<" + from + ">", [250]);
+    await command("RCPT TO:<" + to + ">", [250, 251]);
+    await command("DATA", [354]);
+    const boundary = "nextchat_" + crypto.randomBytes(12).toString("hex");
+    const subject = "=?UTF-8?B?" + Buffer.from("Код входа в NEXT CHAT", "utf8").toString("base64") + "?=";
+    const plain = `Ваш код подтверждения NEXT CHAT: ${code}. Код действует 10 минут. Если вы не запрашивали его, просто проигнорируйте письмо.`;
+    const html = `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:28px;color:#17212b"><h2>NEXT CHAT</h2><p>Ваш код подтверждения:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:18px 0">${code}</div><p>Код действует 10 минут. Никому не сообщайте его.</p><p style="color:#718096;font-size:12px">Если вы не запрашивали код, проигнорируйте письмо.</p></div>`;
+    const mime = [
+      `From: NEXT CHAT <${from}>`, `To: <${to}>`, `Subject: ${subject}`, "MIME-Version: 1.0",
+      `Content-Type: multipart/alternative; boundary="${boundary}"`, "",
+      `--${boundary}`, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", Buffer.from(plain, "utf8").toString("base64"),
+      `--${boundary}`, 'Content-Type: text/html; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", Buffer.from(html, "utf8").toString("base64"),
+      `--${boundary}--`, ""
+    ].join("\r\n").replace(/\r\n\./g, "\r\n..");
+    socket.write(mime + "\r\n.\r\n");
+    await reply([250]);
+    await command("QUIT", [221]);
+  } finally { socket.end(); }
 }
 function emailCodeDigest(email, code) {
   return crypto.createHmac("sha256", SECRET).update(email + ":" + code).digest("hex");
 }
 async function sendEmailCode(email, ip) {
   if (!email) { const e = new Error("Введите корректный адрес электронной почты."); e.status = 400; throw e; }
-  const cfg = resendConfig();
-  if (!cfg) { const e = new Error("Отправка писем ещё не настроена на сервере."); e.status = 503; throw e; }
+  const cfg = emailConfig();
+  if (!cfg || cfg.type === "invalid-smtp") {
+    const e = new Error("Отправка почты не настроена: проверьте SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS и EMAIL_FROM в Render."); e.status = 503; throw e;
+  }
   if (limited("email-send-ip:" + ip, 8, 10 * 60 * 1000) || limited("email-send:" + email, 3, 10 * 60 * 1000)) {
     const e = new Error("Слишком много запросов. Попробуйте позже."); e.status = 429; throw e;
   }
   const code = String(crypto.randomInt(100000, 1000000));
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + cfg.apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: cfg.from,
-      to: [email],
-      subject: "Код входа в NEXT CHAT",
-      text: `Ваш код подтверждения NEXT CHAT: ${code}. Код действует 10 минут. Если вы не запрашивали его, просто проигнорируйте письмо.`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:28px;color:#17212b"><h2>NEXT CHAT</h2><p>Ваш код подтверждения:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:18px 0">${code}</div><p>Код действует 10 минут. Никому не сообщайте его.</p><p style="color:#718096;font-size:12px">Если вы не запрашивали код, проигнорируйте это письмо.</p></div>`
-    })
-  });
-  if (!response.ok) {
-    const providerError = await response.text().catch(() => "");
-    console.warn("Resend email delivery failed", response.status, providerError.slice(0, 500));
+  try {
+    if (cfg.type === "smtp") await sendSmtpMail(cfg, email, code);
+    else {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + cfg.apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: cfg.from, to: [email], subject: "Код входа в NEXT CHAT",
+          text: `Ваш код подтверждения NEXT CHAT: ${code}. Код действует 10 минут. Если вы не запрашивали его, просто проигнорируйте письмо.`,
+          html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:28px;color:#17212b"><h2>NEXT CHAT</h2><p>Ваш код подтверждения:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:18px 0">${code}</div><p>Код действует 10 минут. Никому не сообщайте его.</p></div>`
+        })
+      });
+      if (!response.ok) throw new Error("Resend " + response.status + ": " + (await response.text().catch(() => "")).slice(0, 400));
+    }
+  } catch (err) {
+    console.warn("Email delivery failed:", String(err && err.message || err).slice(0, 500));
     const e = new Error("Не удалось отправить письмо. Проверьте настройки почты и попробуйте ещё раз.");
-    e.status = response.status === 429 ? 429 : 502;
-    throw e;
+    e.status = 502; throw e;
   }
   db.prepare("INSERT OR REPLACE INTO email_auth_codes(email,digest,expires,attempts) VALUES(?,?,?,0)")
     .run(email, emailCodeDigest(email, code), Date.now() + 10 * 60 * 1000);

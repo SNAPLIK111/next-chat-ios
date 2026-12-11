@@ -1,5 +1,10 @@
 node_modules/
 data/
+android/
 ios/
+build/
 .DS_Store
 *.log
+*.keystore
+*.jks
+key.properties
