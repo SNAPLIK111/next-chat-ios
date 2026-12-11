@@ -1078,6 +1078,165 @@ button:active{animation:nc-button-tap .18s ease-out}
   .nc-enter-forward,.nc-enter-back,.nc-enter-soft,.auth-card,#nav button.on,#ov:not([hidden]),#ov:not([hidden])>.p,#np:not([hidden]),.menu:not([hidden]),#main .pg h2,#main .pg .row{animation:none!important;filter:none!important;transform:none!important}
 }
 
+
+
+/* NEXT CHAT 1.0.8 — Telegram-inspired complete visual redesign */
+:root{
+  --tg-bg:#0e1621;--tg-panel:#17212b;--tg-panel-2:#202b36;--tg-panel-3:#242f3d;
+  --tg-line:#253341;--tg-text:#f2f5f8;--tg-muted:#8b9baa;--tg-accent:#3390ec;
+  --acc:#3390ec;--acc2:#3390ec;--bg:var(--tg-bg);--pan:var(--tg-panel);
+  --tx:var(--tg-text);--mut:var(--tg-muted);--line:var(--tg-line);--glow:transparent;
+  color-scheme:dark;background:var(--tg-bg)
+}
+html,body{background:var(--tg-bg)!important;color:var(--tg-text)!important}
+body{font-family:Roboto,"Segoe UI",-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-size:14px;line-height:1.42}
+body::before,body::after{display:none!important;content:none!important}
+button{border:0;background:transparent;color:inherit;box-shadow:none!important;transition:background .16s ease,color .16s ease,transform .16s ease}
+button:hover{border-color:transparent;box-shadow:none!important;background:rgba(255,255,255,.07)}
+button::after{display:none!important}
+button:active{transform:scale(.96)}
+input,textarea{background:#242f3d;border:1px solid transparent;border-radius:8px;color:#f2f5f8;box-shadow:none!important}
+input:focus,textarea:focus{border-color:#3390ec;box-shadow:0 0 0 1px #3390ec!important}
+.p{background:var(--tg-panel)!important;border:0!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important}
+.logo{animation:none!important;filter:none!important;background:none!important;-webkit-text-fill-color:initial!important;color:#fff!important;font-style:normal;letter-spacing:-.3px}
+.logo b{color:#58aaf5!important;text-shadow:none!important}
+.av{border:0!important;box-shadow:none!important}
+.un{background:#3390ec!important;color:#fff!important;box-shadow:none!important;animation:none!important}
+.it:hover,.it.on{box-shadow:none!important}
+#res,#np,#ov .p,#toast div{background:#17212b!important;border:1px solid #263644!important;box-shadow:0 8px 28px rgba(0,0,0,.28)!important}
+#toast div{border-left:3px solid #3390ec!important}
+.empty{color:#8b9baa}
+
+/* Desktop: Telegram-style left rail, conversation list and spacious chat pane. */
+@media(min-width:821px){
+  #app{height:100dvh;min-height:0;background:#0e1621}
+  #app>header{display:none!important}
+  .body{display:grid!important;grid-template-columns:68px 352px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;gap:0!important;padding:0!important;min-height:0;overflow:hidden}
+  #nav{grid-column:1;grid-row:1;display:flex!important;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;width:68px;min-width:68px;padding:14px 8px;background:#17212b!important;border:0!important;border-right:1px solid #202c37!important;border-radius:0!important}
+  #nav::before{content:"N";display:grid;place-items:center;width:42px;height:42px;margin:2px 0 20px;border-radius:13px;background:#3390ec;color:#fff;font-size:22px;font-weight:800;letter-spacing:-1px}
+  #nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:50px;min-width:50px;height:52px;min-height:52px;padding:5px 2px;border:0!important;border-radius:11px!important;background:transparent!important;color:#91a0ad;font-size:10px;line-height:1.1;font-weight:500;white-space:nowrap}
+  #nav button em{font-size:22px;line-height:1;font-style:normal;filter:none!important;opacity:.8;color:inherit}
+  #nav button span{display:block;font-size:9px;line-height:1.1}
+  #nav button:hover{background:#202d39!important;color:#fff}
+  #nav button.on{background:#22384b!important;color:#fff!important;box-shadow:none!important}
+  #nav button.on em{opacity:1;color:#58aaf5}
+  #list{grid-column:2;grid-row:1;display:flex!important;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:#17212b!important;border:0!important;border-right:1px solid #253341!important;border-radius:0!important}
+  #list .lh{display:flex;align-items:center;justify-content:space-between;flex:0 0 58px;height:58px;min-height:58px;padding:0 14px!important;background:#17212b;color:#f5f7fa;font-size:20px;font-weight:650;letter-spacing:-.35px;border:0}
+  #list .lh strong{font:inherit}
+  #list .tg-head-actions{display:flex;align-items:center;gap:5px}
+  #list .tg-head-actions button{position:relative;display:grid;place-items:center;width:36px;height:36px;min-width:36px;padding:0;border:0!important;border-radius:50%!important;background:transparent!important;color:#aab8c5;font-size:21px}
+  #list .tg-head-actions button:hover{background:#263746!important;color:#fff}
+  #list .tg-head-actions .tg-new{font-size:27px;font-weight:300;color:#58aaf5}
+  #list .tg-bell{font-size:18px!important}
+  #list .tg-bell i{position:absolute;top:0;right:-2px;display:grid;place-items:center;min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:#3390ec;color:#fff;font-size:9px;font-style:normal;font-weight:700}
+  #list .sw{display:block!important;position:relative;flex:0 0 auto;width:auto;max-width:none;margin:0 12px 10px;padding:0}
+  #list .sw input{height:38px;min-height:38px;padding:0 14px 0 38px;border:0!important;border-radius:9px;background:#242f3d!important;color:#e8eef4;font-size:14px}
+  #list .sw::before{content:"⌕";position:absolute;left:13px;top:4px;z-index:1;color:#90a0ae;font-size:23px;line-height:28px;pointer-events:none}
+  #list .sw input::placeholder{color:#8b9baa;opacity:1}
+  #list #res{top:42px;left:0;right:0;max-height:62vh;border-radius:10px!important;z-index:35}
+  #list .fl{display:flex;flex:0 0 auto;gap:4px;padding:0 10px 9px;margin:0 0 2px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid #253341}
+  #list .fl::-webkit-scrollbar{display:none}
+  #list .fl button{flex:0 0 auto;height:30px;padding:0 10px;border:0!important;border-radius:8px!important;background:transparent;color:#9eacb9;font-size:12px;white-space:nowrap}
+  #list .fl button.on{background:#22384b!important;color:#fff;border:0!important}
+  #list .sc{flex:1 1 auto;min-height:0;overflow-y:auto;padding:3px 0 8px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#3a4b5a transparent}
+  #list .chat-row{display:flex;align-items:center;gap:12px;min-height:72px;margin:0;padding:9px 13px;border:0!important;border-bottom:1px solid rgba(139,155,170,.075)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;cursor:pointer;animation:none!important}
+  #list .chat-row:hover{background:#202d39!important}
+  #list .chat-row.on{background:#2b5278!important}
+  #list .chat-row>.av{width:50px!important;height:50px!important;min-width:50px;max-width:50px;flex:0 0 50px!important;border-radius:50%}
+  #list .chat-row-info{display:flex;flex-direction:column;justify-content:center;gap:4px;flex:1;min-width:0;align-self:stretch}
+  #list .chat-row-top,#list .chat-row-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+  #list .chat-name{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f1f4f6;font-size:14px;font-weight:600;line-height:19px}
+  #list .chat-time{flex:0 0 auto;color:#8092a1!important;font-size:11px!important;white-space:nowrap}
+  #list .chat-preview{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#91a0ad;font-size:13px;line-height:18px}
+  #list .chat-row.on .chat-time,#list .chat-row.on .chat-preview{color:#c2d6e7!important}
+  #list .chat-row .un{flex:0 0 auto;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#3390ec;color:#fff;font-size:11px}
+  #list .friend-row{min-height:66px;padding:8px 14px;border:0!important;border-bottom:1px solid rgba(139,155,170,.075)!important;background:transparent!important}
+  #list .friend-row:hover{background:#202d39!important}
+  #list .friend-row .i{flex:1;min-width:0}
+  #list .friend-row .i b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #list .friend-row button{width:30px;height:30px;padding:0;border-radius:50%;color:#9eacb9}
+  #main{grid-column:3;grid-row:1;display:flex!important;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:#0e1621!important;border:0!important;border-radius:0!important}
+  #side{display:none!important}
+  #main .ch{display:flex;align-items:center;gap:12px;flex:0 0 62px;min-height:62px;padding:0 20px;border:0!important;border-bottom:1px solid #253341!important;border-radius:0!important;background:#17212b!important}
+  #main .ch>.av{width:42px!important;height:42px!important;min-width:42px;border-radius:50%}
+  #main .ch>div:not(.menu):not(.sp):not(.av){min-width:0}
+  #main .ch>div:not(.menu):not(.sp):not(.av) b{font-size:15px;font-weight:600;color:#f1f4f6}
+  #main .ch .mut{color:#8b9baa!important;font-size:12px}
+  #main .ch .sp{flex:1}
+  #main .ch .back{display:none!important}
+  #main .ch .ic{width:38px;height:38px;min-width:38px;padding:0;border:0;border-radius:50%;background:transparent!important;color:#aab8c5;font-size:18px}
+  #main .ch .ic:hover{background:#263746!important;color:#fff}
+  #main .menu{top:55px;right:12px;min-width:210px;padding:6px;border:1px solid #2a3946!important;border-radius:10px!important;background:#17212b!important}
+  #main .menu button{width:100%;padding:10px 12px;border-radius:7px;text-align:left;color:#e6edf3;font-size:13px}
+  #pinb{background:#17212b}
+  #pinb .pinb{padding:8px 20px;border:0;border-bottom:1px solid #253341;background:#1a2c3b;color:#c5d4e0;font-size:12px}
+  #fb,#rb{border-color:#253341!important;background:#17212b!important;color:#aab8c5}
+  #msgs{flex:1;min-height:0;overflow-y:auto;padding:18px clamp(18px,4vw,64px) 20px!important;gap:8px;background-color:#0e1621!important;background-image:radial-gradient(circle at 18px 18px,rgba(132,157,179,.045) 1px,transparent 1.4px),radial-gradient(circle at 0 0,rgba(132,157,179,.03) 1px,transparent 1.4px)!important;background-size:42px 42px!important;scrollbar-width:thin;scrollbar-color:#344655 transparent}
+  #msgs .day{align-self:center;margin:10px 0;padding:4px 12px;border:0;border-radius:12px;background:#263746;color:#c5d0da;font-size:11px;box-shadow:0 1px 3px #0004}
+  #msgs .m{position:relative;max-width:min(68%,620px);padding:7px 10px 5px;border:0!important;border-radius:10px 10px 10px 3px!important;background:#182533!important;color:#e8eef4;box-shadow:0 1px 1px rgba(0,0,0,.15)!important;backdrop-filter:none!important;font-size:14px;line-height:1.42;animation:nc-message-in .18s ease-out both;overflow-wrap:anywhere}
+  #msgs .m.me{margin-left:auto;border-radius:10px 10px 3px 10px!important;background:#2b5278!important;color:#f4f8fc;box-shadow:0 1px 1px rgba(0,0,0,.18)!important}
+  #msgs .m .n{color:#6eb8f2;font-size:12px}
+  #msgs .m .t{display:flex;justify-content:flex-end;align-items:center;gap:3px;margin-top:3px;color:#91a9bc;font-size:10px;line-height:13px}
+  #msgs .m.me .t{color:#b4d2e8}
+  #msgs .m .rep{background:rgba(0,0,0,.13);border-left:2px solid #58aaf5;border-radius:3px;color:#d0dce5}
+  #msgs .m .rep b{color:#78baf0}
+  #msgs .m a{color:#79c1ff}
+  #msgs .m img{border-radius:8px}
+  #msgs .m .rx{background:rgba(0,0,0,.12);border:1px solid rgba(255,255,255,.12);box-shadow:none}
+  #main .cb{display:flex;align-items:center;gap:8px;flex:0 0 auto;min-height:64px;padding:9px 16px calc(9px + env(safe-area-inset-bottom,0px));border:0!important;border-top:1px solid #253341!important;border-radius:0!important;background:#17212b!important}
+  #main .cb .ic,#main .cb .pri.ic{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;min-width:40px;min-height:40px;padding:0;border:0!important;border-radius:50%!important;background:transparent!important;color:#9eacb9;font-size:19px}
+  #main .cb .ic:hover{background:#263746!important;color:#fff}
+  #main .cb .pri.ic{background:#3390ec!important;color:#fff;font-size:18px}
+  #main .cb input{flex:1;min-width:0;height:42px;min-height:42px;padding:0 17px;border:0!important;border-radius:22px!important;background:#242f3d!important;color:#f0f4f7;font-size:14px;box-shadow:none!important}
+  #main .cb input:focus{box-shadow:inset 0 0 0 1px #3390ec!important}
+  #main .cb input::placeholder{color:#8798a7}
+  #emo{bottom:68px;right:70px;background:#202b36!important;border:1px solid #344655!important;border-radius:12px!important}
+  #main .pg{width:min(720px,100%);max-width:720px;padding:28px 34px;color:#eaf0f5}
+  #main .pg h2{margin-bottom:22px;font-size:22px;font-weight:650;letter-spacing:-.3px}
+  #main .pg .row{padding:15px 0;border-bottom:1px solid #283744;color:#e5edf3}
+  #main .pg input,#main .pg textarea{background:#242f3d;border:1px solid #344655;border-radius:8px}
+  #main .pg .pri{background:#3390ec!important;color:#fff!important;border-radius:8px}
+  #main .empty.hero{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;flex:1;padding:30px;color:#91a0ad;text-align:center}
+  #main .hero .big{display:grid;place-items:center;width:76px;height:76px;border-radius:50%;background:#172b3b;color:#58aaf5;font-size:38px;text-shadow:none;animation:none}
+  #main .hero h2{margin:4px 0;color:#d9e3eb;font-size:19px;font-weight:600;letter-spacing:0}
+}
+
+/* Mobile remains a full-screen messenger, with Telegram-like flat surfaces. */
+@media(max-width:820px){
+  #app{background:#0e1621}
+  #app>header{display:flex!important;height:58px;flex:0 0 58px;padding:7px 12px!important;gap:8px;background:#17212b;border:0;border-bottom:1px solid #253341}
+  #app .sw{display:block!important;position:relative;flex:1 1 0;max-width:none;min-width:60px}
+  #app .sw input{height:38px;padding:0 12px;border:0!important;border-radius:9px;background:#242f3d!important;font-size:13px}
+  #app .hb{background:transparent;border:0;border-radius:50%;color:#aab8c5;box-shadow:none!important}
+  #app .hb:hover{background:#263746}
+  .body{gap:0!important;padding:0!important;background:#0e1621}
+  #nav{background:#17212b!important;border-top:1px solid #253341!important}
+  #nav button{background:transparent!important;border:0!important;color:#8b9baa}
+  #nav button.on{background:#22384b!important;color:#fff}
+  #nav button em{filter:none!important;opacity:.82}
+  #list,#main{background:#0e1621!important;border-radius:0!important;border:0!important;box-shadow:none!important}
+  #list .lh{background:#17212b;color:#f1f4f6;font-size:20px;font-weight:650}
+  #list .fl{border-bottom:1px solid #253341}
+  #list .fl button{background:#202b36;border:0;color:#aab8c5}
+  #list .fl button.on{background:#2b5278!important;color:#fff}
+  #list .it{background:transparent!important;border-bottom:1px solid rgba(139,155,170,.1)!important}
+  #list .it.on{background:#1d3448!important}
+  #main .ch{background:#17212b!important;border-bottom:1px solid #253341!important;border-radius:0!important}
+  #main .ch .ic{background:transparent!important;border:0!important;color:#aab8c5}
+  #msgs{background-color:#0e1621!important;background-image:radial-gradient(circle at 18px 18px,rgba(132,157,179,.04) 1px,transparent 1.4px)!important;background-size:42px 42px!important}
+  #msgs .m{background:#182533!important;border:0!important;box-shadow:0 1px 1px rgba(0,0,0,.16)!important;color:#e8eef4}
+  #msgs .m.me{background:#2b5278!important;border:0!important;box-shadow:0 1px 1px rgba(0,0,0,.18)!important}
+  #main .cb{background:#17212b!important;border-top:1px solid #253341!important;border-radius:0!important}
+  #main .cb input{background:#242f3d!important;border:0!important;border-radius:22px!important}
+  #main .cb .ic{background:transparent!important;border:0!important;color:#aab8c5}
+  #main .cb .pri.ic{background:#3390ec!important;color:#fff}
+  #side{display:none!important}
+}
+@media(prefers-reduced-motion:reduce){
+  #list .chat-row,#msgs .m,.nc-enter-forward,.nc-enter-back,.nc-enter-soft{animation:none!important}
+}
+.na #list .chat-row,.na #msgs .m{animation:none!important}
+
 </style>
 </head>
 <body>
@@ -1086,7 +1245,7 @@ button:active{animation:nc-button-tap .18s ease-out}
  <header>
   <div class="logo">➤ <span>NEXT <b>CHAT</b></span></div>
   <button class="hb plus-main" data-a="newchat" aria-label="Создать">＋</button>
-  <div class="sw"><input id="q" placeholder="🔍 Поиск пользователей…" autocomplete="off"><div id="res" class="p" hidden></div></div>
+  <div class="sw"><input id="q" placeholder="Поиск" autocomplete="off"><div id="res" class="p" hidden></div></div>
   <button class="hb" data-a="bell">🔔<span class="bdg" id="nb" hidden></span></button>
   <button class="hb" data-a="nav" data-i="settings">⚙</button>
   <div class="chip" data-a="nav" data-i="profile" id="chip"></div>
@@ -1245,15 +1404,19 @@ function navDirection(from,to){return (navOrder[to]??0)<(navOrder[from]??0)?"bac
 /* ---- Рендер приложения ---- */
 function renderApp(){const entering=$("#app").hidden;$("#auth").hidden=true;$("#app").hidden=false;applyTheme();renderTop();renderNav();renderList();renderMain();renderSide();if(entering)animatePanel("all","forward")}
 function renderTop(){const u=me();$("#chip").innerHTML=`${av(u,40)}<span>${esc(u.name)} ▾</span>`;const n=D.notifs.filter(x=>!x.r).length;$("#nb").hidden=!n;$("#nb").textContent=n}
-function renderNav(){const t=[["chats","💬","Чаты"],["friends","🧑‍🤝‍🧑","Друзья"],["groups","👥","Группы"],["profile","👤","Профиль"],["settings","⚙️","Настройки"]];
- $("#nav").innerHTML=t.map(([k,i,l])=>`<button class="${S.view===k?"on":""}" data-a="nav" data-i="${k}"><em>${i}</em>${l}</button>`).join("")}
-function renderList(){const L=$("#list"),v=S.view;let h="";
+function renderNav(){const t=[["chats","▤","Чаты"],["friends","♙","Друзья"],["groups","▦","Группы"],["profile","●","Профиль"],["settings","⚙","Настройки"]];
+ $("#nav").innerHTML=t.map(([k,i,l])=>`<button class="${S.view===k?"on":""}" data-a="nav" data-i="${k}" title="${l}" aria-label="${l}"><em>${i}</em><span>${l}</span></button>`).join("")}
+function renderList(){const L=$("#list"),v=S.view;const search=$("#app > header .sw")||$("#list .sw");let h="";
+ const unseen=D.notifs.filter(x=>!x.r).length;
+ const head=(title,act="newchat",label="Создать чат")=>`<div class="lh"><strong>${title}</strong><span class="tg-head-actions"><button class="tg-bell" data-a="bell" title="Уведомления" aria-label="Уведомления">🔔${unseen?`<i>${unseen>99?"99+":unseen}</i>`:""}</button><button class="tg-new" data-a="${act}" title="${label}" aria-label="${label}">＋</button></span></div>`;
  if(v==="friends"){const f=me().friends.map(user).filter(Boolean);
-  h=`<div class="lh">Друзья <button data-a="focusq">＋</button></div><div class="sc">${f.map(u=>`<div class="it"><span style="position:relative">${av(u,46)}</span><div class="i"><b>${esc(u.name)}</b><div class="mut sm">${esc(u.status)}</div></div><button data-a="dm" data-i="${u.id}">✉</button><button data-a="delf" data-i="${u.id}">✕</button></div>`).join("")||'<div class="empty">Друзей пока нет. Найдите их через кнопку ＋ → Поиск по @username.</div>'}</div>`}
+  h=`${head("Друзья","focusq","Найти друзей")}<div class="sc">${f.map(u=>`<div class="it friend-row"><span style="position:relative">${av(u,46)}</span><div class="i"><b>${esc(u.name)}</b><div class="mut sm">${esc(u.status)}</div></div><button data-a="dm" data-i="${u.id}" title="Написать">✉</button><button data-a="delf" data-i="${u.id}" title="Удалить из друзей">✕</button></div>`).join("")||'<div class="empty">Друзей пока нет. Найдите их через поиск.</div>'}</div>`}
  else{let cs=mine().sort((a,b)=>(b.pinned?1e15:0)-(a.pinned?1e15:0)+(last(b)?.t||0)-(last(a)?.t||0));if(v==="groups")cs=cs.filter(c=>c.type==="group");const na=cs.filter(c=>c.arch).length;cs=cs.filter(c=>!!c.arch===!!S.arch);const F=S.fld||"all";if(F==="dm")cs=cs.filter(c=>c.type==="dm");if(F==="grp")cs=cs.filter(c=>c.type==="group"&&!c.ch);if(F==="ch")cs=cs.filter(c=>c.ch);if(F==="new")cs=cs.filter(c=>c.un[D.me]);
-  h=`<div class="lh">${v==="groups"?"Группы":"Чаты"} <button data-a="newchat">＋</button></div>${fldH(na)}<div class="sc">${cs.map(c=>{const m=last(c),n=c.un[D.me]||0;return`<div class="it chat-row ${S.active===c.id&&v!=="friends"?"on":""}" data-a="open" data-i="${c.id}">${cav(c,48)}<div class="i chat-row-info"><div class="chat-row-top"><b class="chat-name">${c.pinned?"📌 ":""}${esc(cname(c))}${c.muted?" 🔕":""}</b><span class="chat-time mut sm">${m?fmt(m.t):""}</span></div><div class="chat-row-bottom"><span class="chat-preview">${m?esc(m.aud?"🎤 Голосовое":m.file?"📄 "+m.file.name:m.poll?"📊 "+m.poll.q:m.img&&!m.text?"📷 Фото":m.text):"Нет сообщений"}</span>${n?`<span class="un">${n}</span>`:""}</div></div></div>`}).join("")||'<div class="empty">Чатов нет. Нажмите ＋</div>'}</div>`}
- L.innerHTML=h}
-function renderMain(){const M=$("#main"),v=S.view;
+  h=`${head(v==="groups"?"Группы":"Чаты")}
+  ${fldH(na)}<div class="sc">${cs.map(c=>{const m=last(c),n=c.un[D.me]||0;return`<div class="it chat-row ${S.active===c.id&&v!=="friends"?"on":""}" data-a="open" data-i="${c.id}">${cav(c,48)}<div class="i chat-row-info"><div class="chat-row-top"><b class="chat-name">${c.pinned?"📌 ":""}${esc(cname(c))}${c.muted?" 🔕":""}</b><span class="chat-time mut sm">${m?fmt(m.t):""}</span></div><div class="chat-row-bottom"><span class="chat-preview">${m?esc(m.aud?"🎤 Голосовое":m.file?"📄 "+m.file.name:m.poll?"📊 "+m.poll.q:m.img&&!m.text?"📷 Фото":m.text):"Нет сообщений"}</span>${n?`<span class="un">${n}</span>`:""}</div></div></div>`}).join("")||'<div class="empty">Чатов нет. Нажмите ＋</div>'}</div>`}
+ L.innerHTML=h;
+ if(search){if(window.matchMedia&&window.matchMedia("(min-width: 821px)").matches){const title=L.querySelector(".lh");if(title)title.after(search)}else{$("#app > header")?.append(search)}}
+}function renderMain(){const M=$("#main"),v=S.view;
  if(v==="profile"){const u=me();M.innerHTML=`<div class="pg"><button class="back" data-a="back">← Назад</button><h2>Профиль</h2><div style="text-align:center;margin-bottom:12px">${av(u,110)}<br><button style="margin-top:10px" data-a="pickav">Сменить аватар</button></div>
  <label class="mut sm">Имя</label><input id="pn" value="${esc(u.name)}"><br><br><label class="mut sm">Статус</label><input id="ps" value="${esc(u.status)}"><br><br><label class="mut sm">О себе</label><textarea id="pa" rows="3">${esc(u.about)}</textarea><br><br><button class="pri" data-a="saveprof">Сохранить</button></div>`;return}
  if(v==="settings"){const s=D.set,tg=(k,l)=>`<div class="row"><span>${l}</span><button class="tg ${s[k]?"on":""}" data-a="tog" data-i="${k}"><i></i></button></div>`;
@@ -1322,7 +1485,7 @@ const A={
  addf(i){const u=me();if(!u.friends.includes(i))u.friends.push(i);save();toast("✅ Добавлен в друзья");renderList();renderSide();doSearch()},
  delf(i){me().friends=me().friends.filter(x=>x!==i);save();renderList();renderSide()},
  focusq(){A.plusSearch()},
- bell(){const p=$("#np");p.hidden=!p.hidden;if(!p.hidden){renderNotifs();D.notifs.forEach(n=>n.r=true);save();renderTop()}},
+ bell(){const p=$("#np");p.hidden=!p.hidden;if(!p.hidden){renderNotifs();D.notifs.forEach(n=>n.r=true);save();renderTop();renderList()}},
  clearn(){D.notifs=[];save();renderNotifs();renderTop()},
  async send(){const i=$("#mi"),t=i.value.trim(),c=chat(S.active);if(!t)return;if(S.edit){const m=c.msgs.find(x=>x.id===S.edit);m.text=t;m.ed=1;save();S.edit=null;i.value="";showRb();renderMsgs();return}const rep=S.reply;S.reply=null;i.value="";showRb();await Server.send(S.active,t,undefined,rep);renderMsgs();renderList();renderSide();i.focus()},
  attach(){modal(`<h3>Прикрепить</h3><div class="mm"><button data-a="photo">🖼 Фото</button><button data-a="filep">📄 Файл</button><button data-a="pollnew">📊 Опрос</button><button data-a="sched">⏰ Отложенное сообщение</button></div>`)},photo(){closeM();$("#file").click()},filep(){closeM();$("#file").dataset.mode="doc";$("#file").click()},
