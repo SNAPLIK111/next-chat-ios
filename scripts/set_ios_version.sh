@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 PLIST="ios/App/App/Info.plist"
-SHORT_VERSION="1.0.2"
-BUILD_NUMBER="3"
+SHORT_VERSION="1.0.3"
+BUILD_NUMBER="4"
 if [[ ! -f "$PLIST" ]]; then
   echo "Info.plist not found: $PLIST" >&2
   exit 1
