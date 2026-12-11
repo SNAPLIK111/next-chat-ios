@@ -1387,6 +1387,33 @@ body::before, body::after { animation:none!important; opacity:0!important; displ
   #list .chat-preview { font-size:15px!important; }
 }
 
+/* Fix: the global app header is hidden while a conversation is open, so the
+   conversation header itself must reserve the iPhone status-bar safe area. */
+@media (max-width: 820px) {
+  #app[data-m="main"] #main .ch {
+    box-sizing: border-box !important;
+    height: auto !important;
+    min-height: calc(62px + env(safe-area-inset-top, 0px)) !important;
+    padding-top: calc(7px + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: 7px !important;
+  }
+  #app[data-m="main"] #main #msgs {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+  }
+  #app[data-m="main"] #main #msgs > .empty {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    color: #a4a4aa !important;
+    text-align: center;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -1592,7 +1619,7 @@ function renderList(){const L=$("#list"),v=S.view;const search=$("#app > header 
  const sub=c.type==="group"?`${c.members.length} участн.`:esc(presenceText(other(c)));
  M.innerHTML=`<div class="ch"><button class="back ic" data-a="back">←</button>${cav(c,44)}<div><b>${esc(cname(c))}</b><div class="mut sm ${c.type!=="group"&&other(c).online===true?"is-online":""}" id="sub">${sub}</div></div><span class="sp"></span><button class="ic" data-a="call">📞</button><button class="ic" data-a="menu">⋮</button>
  <div class="menu p" id="mn" hidden><button data-a="find">🔍 Поиск по чату</button><button data-a="pinchat">📌 Закрепить чат</button><button data-a="archchat">📦 В архив / из архива</button><button data-a="mutechat">🔕 Без звука</button><button data-a="clearchat">Очистить историю</button><button data-a="delchat">Удалить чат</button></div></div>
- <div id="pinb"></div><div id="fb" class="rb" hidden></div><div id="msgs"></div><div id="rb" class="rb" hidden></div><div class="cb"><button class="ic" data-a="attach">📎</button><input id="mi" placeholder="Написать сообщение…" autocomplete="off"><button class="ic" data-a="emoji">😊</button><button class="ic" data-a="mic">🎤</button><button class="pri ic" data-a="send">➤</button>
+ <div id="pinb"></div><div id="fb" class="rb" hidden></div><div id="msgs"><div class="empty">Сообщений нет 👋</div></div><div id="rb" class="rb" hidden></div><div class="cb"><button class="ic" data-a="attach">📎</button><input id="mi" placeholder="Написать сообщение…" autocomplete="off"><button class="ic" data-a="emoji">😊</button><button class="ic" data-a="mic">🎤</button><button class="pri ic" data-a="send">➤</button>
  <div id="emo" class="p" hidden>${"😀😂😍😎🔥👍❤️🎉😮😢🤝🚀✨🎮💙".match(/\p{Extended_Pictographic}(\uFE0F)?/gu).map(e=>`<button data-a="ins" data-i="${e}">${e}</button>`).join("")}<hr style="width:100%;border-color:var(--line)">${"🦊🐱🐼🐸🦄🐙🚀🎃".match(/\p{Extended_Pictographic}/gu).map(e=>`<button style="font-size:38px" data-a="stk" data-i="${e}">${e}</button>`).join("")}</div></div>`;renderMsgs()}
 let rec=null;
 function pollH(m){const p=m.poll,n=p.o.reduce((a,o)=>a+o.v.length,0);return`<div class="poll"><b>📊 ${esc(p.q)}</b>${p.o.map((o,k)=>`<div class="po ${o.v.includes(D.me)?"on":""}" data-a="vote" data-i="${m.id}|${k}"><span class="bar" style="width:${n?o.v.length/n*100:0}%"></span><span>${esc(o.t)}</span><span>${o.v.length}</span></div>`).join("")}<div class="mut sm">Голосов: ${n}</div></div>`}
