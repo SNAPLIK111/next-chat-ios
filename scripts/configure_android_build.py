@@ -24,7 +24,7 @@ def main() -> None:
 
     version_name = version_match.group(1)
     # Увеличивайте число при каждой новой Android-сборке.
-    version_code = 1
+    version_code = 3
     source = GRADLE_FILE.read_text(encoding="utf-8")
 
     source, code_count = re.subn(

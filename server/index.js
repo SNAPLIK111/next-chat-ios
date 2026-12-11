@@ -44,6 +44,19 @@ CREATE INDEX IF NOT EXISTS ix_mem_user ON members(user);
 CREATE TABLE IF NOT EXISTS msgs(chat TEXT, id TEXT, t INTEGER, json TEXT, PRIMARY KEY(chat,id));
 CREATE INDEX IF NOT EXISTS ix_msgs ON msgs(chat,t);`);
 
+// Миграции методов входа. Старые профили, их user.id, друзья, чаты и сообщения
+// остаются на месте; email добавляется как отдельный подтверждённый контакт.
+{
+  const cols = new Set(db.prepare("PRAGMA table_info(users)").all().map(c => c.name));
+  if (!cols.has("phone")) db.exec("ALTER TABLE users ADD COLUMN phone TEXT"); // совместимость со старыми версиями
+  if (!cols.has("phone_verified_at")) db.exec("ALTER TABLE users ADD COLUMN phone_verified_at INTEGER");
+  if (!cols.has("email")) db.exec("ALTER TABLE users ADD COLUMN email TEXT");
+  if (!cols.has("email_verified_at")) db.exec("ALTER TABLE users ADD COLUMN email_verified_at INTEGER");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone_unique ON users(phone) WHERE phone IS NOT NULL AND phone <> ''");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email_unique ON users(email) WHERE email IS NOT NULL AND email <> ''");
+  db.exec("CREATE TABLE IF NOT EXISTS email_auth_codes(email TEXT PRIMARY KEY, digest TEXT NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0)");
+}
+
 // Старые версии сохраняли время с часов телефона. Если часы участников
 // расходились, ответ мог получить время раньше исходного сообщения.
 // Восстанавливаем монотонный порядок по фактической очереди записи в SQLite.
@@ -71,7 +84,8 @@ CREATE INDEX IF NOT EXISTS ix_msgs ON msgs(chat,t);`);
 const S = (v, n) => String(v == null ? "" : v).slice(0, n);
 const getU = id => db.prepare("SELECT * FROM users WHERE id=?").get(id);
 const pub = u => ({ id: u.id, login: u.login, name: u.name, status: u.status, about: u.about, avatar: u.avatar });
-const selfU = u => ({ ...pub(u), friends: JSON.parse(u.friends || "[]") });
+// Контактные данные показываем только владельцу собственного аккаунта.
+const selfU = u => ({ ...pub(u), phone: u.phone || "", email: u.email || "", friends: JSON.parse(u.friends || "[]") });
 
 // ---- пароли и токены (без внешних библиотек) ----
 const hash = p => { const s = crypto.randomBytes(16).toString("hex"); return s + ":" + crypto.scryptSync(p, s, 32).toString("hex"); };
@@ -86,6 +100,162 @@ const verify = t => {
   } catch (e) { return null; }
 };
 const fails = new Map(); setInterval(() => fails.clear(), 15 * 60 * 1000);
+
+// ---- Подтверждение номера телефона через Twilio Verify ----
+const phoneRate = new Map();
+function limited(key, max, windowMs) {
+  const now = Date.now(), old = phoneRate.get(key);
+  if (!old || old.until <= now) { phoneRate.set(key, { n: 1, until: now + windowMs }); return false; }
+  old.n += 1;
+  return old.n > max;
+}
+function normalizePhone(value) {
+  const phone = S(value, 40).replace(/[\s().-]/g, "");
+  return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : "";
+}
+function twilioConfig() {
+  const accountSid = S(process.env.TWILIO_ACCOUNT_SID, 80).trim();
+  const authToken = S(process.env.TWILIO_AUTH_TOKEN, 120).trim();
+  const serviceSid = S(process.env.TWILIO_VERIFY_SERVICE_SID, 80).trim();
+  return accountSid && authToken && /^VA[0-9a-fA-F]{32}$/.test(serviceSid) ? { accountSid, authToken, serviceSid } : null;
+}
+async function twilioVerifyRequest(kind, params) {
+  const cfg = twilioConfig();
+  if (!cfg) { const e = new Error("SMS-подтверждение ещё не настроено на сервере."); e.status = 503; throw e; }
+  const endpoint = kind === "start" ? "Verifications" : "VerificationCheck";
+  const response = await fetch(`https://verify.twilio.com/v2/Services/${cfg.serviceSid}/${endpoint}`, {
+    method: "POST",
+    headers: {
+      Authorization: "Basic " + Buffer.from(cfg.accountSid + ":" + cfg.authToken).toString("base64"),
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: new URLSearchParams(params)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const e = new Error(kind === "start" ? "Не удалось отправить SMS. Проверьте номер и настройки SMS." : "Код неверный или срок его действия истёк.");
+    e.status = response.status === 429 ? 429 : (response.status >= 500 ? 502 : 400);
+    e.twilioCode = data.code || null;
+    throw e;
+  }
+  return data;
+}
+async function sendPhoneCode(phone, ip) {
+  if (!phone) { const e = new Error("Введите номер в международном формате, например +31612345678."); e.status = 400; throw e; }
+  if (!twilioConfig()) { const e = new Error("SMS-подтверждение ещё не настроено на сервере."); e.status = 503; throw e; }
+  if (limited("send-ip:" + ip, 8, 10 * 60 * 1000) || limited("send-phone:" + phone, 3, 10 * 60 * 1000)) {
+    const e = new Error("Слишком много запросов. Попробуйте позже."); e.status = 429; throw e;
+  }
+  await twilioVerifyRequest("start", { To: phone, Channel: "sms" });
+}
+async function checkPhoneCode(phone, code, ip) {
+  if (!phone || !/^\d{4,10}$/.test(code)) { const e = new Error("Введите номер телефона и код из SMS."); e.status = 400; throw e; }
+  if (!twilioConfig()) { const e = new Error("SMS-подтверждение ещё не настроено на сервере."); e.status = 503; throw e; }
+  if (limited("check-ip:" + ip, 12, 10 * 60 * 1000) || limited("check-phone:" + phone, 8, 10 * 60 * 1000)) {
+    const e = new Error("Слишком много попыток. Попробуйте позже."); e.status = 429; throw e;
+  }
+  const result = await twilioVerifyRequest("check", { To: phone, Code: code });
+  return result.status === "approved";
+}
+function signPhoneRegistration(phone) {
+  const payload = Buffer.from(JSON.stringify({ phone, exp: Date.now() + 10 * 60 * 1000, purpose: "phone-register" })).toString("base64url");
+  const sig = crypto.createHmac("sha256", SECRET).update(payload).digest("base64url");
+  return payload + "." + sig;
+}
+function verifyPhoneRegistration(token) {
+  try {
+    const [payload, signature] = String(token || "").split(".");
+    if (!payload || !signature) return null;
+    const expected = crypto.createHmac("sha256", SECRET).update(payload).digest("base64url");
+    const a = Buffer.from(signature), b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return data.purpose === "phone-register" && data.exp > Date.now() && normalizePhone(data.phone) ? data.phone : null;
+  } catch (_) { return null; }
+}
+setInterval(() => { const now = Date.now(); for (const [k,v] of phoneRate) if (v.until <= now) phoneRate.delete(k); }, 5 * 60 * 1000);
+
+// ---- Подтверждение email через Resend API (HTTPS, без SMTP-порта) ----
+// Для теста можно использовать onboarding@resend.dev и адрес владельца аккаунта Resend.
+// Для публичной отправки на любые адреса настройте собственный подтверждённый домен в Resend.
+function normalizeEmail(value) {
+  const email = S(value, 254).trim().toLowerCase();
+  if (!/^[^\s@<>(),;:\\]+@[^\s@<>(),;:\\]+\.[a-z0-9-]{2,}$/i.test(email)) return "";
+  return email;
+}
+function resendConfig() {
+  const apiKey = S(process.env.RESEND_API_KEY, 200).trim();
+  const from = S(process.env.EMAIL_FROM || "NEXT CHAT <onboarding@resend.dev>", 200).trim();
+  return apiKey && from ? { apiKey, from } : null;
+}
+function emailCodeDigest(email, code) {
+  return crypto.createHmac("sha256", SECRET).update(email + ":" + code).digest("hex");
+}
+async function sendEmailCode(email, ip) {
+  if (!email) { const e = new Error("Введите корректный адрес электронной почты."); e.status = 400; throw e; }
+  const cfg = resendConfig();
+  if (!cfg) { const e = new Error("Отправка писем ещё не настроена на сервере."); e.status = 503; throw e; }
+  if (limited("email-send-ip:" + ip, 8, 10 * 60 * 1000) || limited("email-send:" + email, 3, 10 * 60 * 1000)) {
+    const e = new Error("Слишком много запросов. Попробуйте позже."); e.status = 429; throw e;
+  }
+  const code = String(crypto.randomInt(100000, 1000000));
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + cfg.apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: cfg.from,
+      to: [email],
+      subject: "Код входа в NEXT CHAT",
+      text: `Ваш код подтверждения NEXT CHAT: ${code}. Код действует 10 минут. Если вы не запрашивали его, просто проигнорируйте письмо.`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:28px;color:#17212b"><h2>NEXT CHAT</h2><p>Ваш код подтверждения:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:18px 0">${code}</div><p>Код действует 10 минут. Никому не сообщайте его.</p><p style="color:#718096;font-size:12px">Если вы не запрашивали код, проигнорируйте это письмо.</p></div>`
+    })
+  });
+  if (!response.ok) {
+    const providerError = await response.text().catch(() => "");
+    console.warn("Resend email delivery failed", response.status, providerError.slice(0, 500));
+    const e = new Error("Не удалось отправить письмо. Проверьте настройки почты и попробуйте ещё раз.");
+    e.status = response.status === 429 ? 429 : 502;
+    throw e;
+  }
+  db.prepare("INSERT OR REPLACE INTO email_auth_codes(email,digest,expires,attempts) VALUES(?,?,?,0)")
+    .run(email, emailCodeDigest(email, code), Date.now() + 10 * 60 * 1000);
+}
+function checkEmailCode(email, code, ip) {
+  if (!email || !/^\d{6}$/.test(code)) { const e = new Error("Введите адрес почты и шестизначный код из письма."); e.status = 400; throw e; }
+  if (limited("email-check-ip:" + ip, 15, 10 * 60 * 1000) || limited("email-check:" + email, 8, 10 * 60 * 1000)) {
+    const e = new Error("Слишком много попыток. Попробуйте позже."); e.status = 429; throw e;
+  }
+  const entry = db.prepare("SELECT digest,expires,attempts FROM email_auth_codes WHERE email=?").get(email);
+  if (!entry || entry.expires <= Date.now() || entry.attempts >= 5) {
+    db.prepare("DELETE FROM email_auth_codes WHERE email=?").run(email);
+    const e = new Error("Код истёк. Запросите новый код из письма."); e.status = 400; throw e;
+  }
+  const expected = Buffer.from(entry.digest, "hex"), actual = Buffer.from(emailCodeDigest(email, code), "hex");
+  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+    db.prepare("UPDATE email_auth_codes SET attempts=attempts+1 WHERE email=?").run(email);
+    if (entry.attempts + 1 >= 5) db.prepare("DELETE FROM email_auth_codes WHERE email=?").run(email);
+    return false;
+  }
+  db.prepare("DELETE FROM email_auth_codes WHERE email=?").run(email);
+  return true;
+}
+function signEmailRegistration(email) {
+  const payload = Buffer.from(JSON.stringify({ email, exp: Date.now() + 10 * 60 * 1000, purpose: "email-register" })).toString("base64url");
+  const sig = crypto.createHmac("sha256", SECRET).update(payload).digest("base64url");
+  return payload + "." + sig;
+}
+function verifyEmailRegistration(token) {
+  try {
+    const [payload, signature] = String(token || "").split(".");
+    if (!payload || !signature) return null;
+    const expected = crypto.createHmac("sha256", SECRET).update(payload).digest("base64url");
+    const a = Buffer.from(signature), b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return data.purpose === "email-register" && data.exp > Date.now() && normalizeEmail(data.email) ? data.email : null;
+  } catch (_) { return null; }
+}
+setInterval(() => { db.prepare("DELETE FROM email_auth_codes WHERE expires<=?").run(Date.now()); }, 5 * 60 * 1000);
 
 // ---- WebSocket-клиенты ----
 const clients = new Map();
@@ -179,6 +349,125 @@ app.get("/api/ice-config", (q, r) => {
   r.set("Cache-Control", "no-store").json({ iceServers });
 });
 
+// Новая авторизация NEXT CHAT: только одноразовый код на номер телефона.
+app.post("/api/auth/phone/start", async (req, res) => {
+  try {
+    const phone = normalizePhone(req.body && req.body.phone);
+    await sendPhoneCode(phone, req.ip);
+    res.json({ ok: true, message: "Код отправлен" });
+  } catch (e) {
+    if (e.twilioCode) console.warn("Twilio Verify start error", e.twilioCode);
+    res.status(e.status || 502).json({ error: e.message || "Не удалось отправить SMS" });
+  }
+});
+
+app.post("/api/auth/phone/check", async (req, res) => {
+  try {
+    const phone = normalizePhone(req.body && req.body.phone), code = S(req.body && req.body.code, 10).trim();
+    if (!await checkPhoneCode(phone, code, req.ip)) return res.status(400).json({ error: "Неверный код. Проверьте SMS и попробуйте ещё раз." });
+    const existing = db.prepare("SELECT * FROM users WHERE phone=?").get(phone);
+    if (existing) return res.json({ token: sign(existing.id), me: selfU(existing) });
+    res.json({ needsName: true, registrationToken: signPhoneRegistration(phone) });
+  } catch (e) {
+    if (e.twilioCode) console.warn("Twilio Verify check error", e.twilioCode);
+    res.status(e.status || 502).json({ error: e.message || "Не удалось проверить код" });
+  }
+});
+
+app.post("/api/auth/phone/register", (req, res) => {
+  const phone = verifyPhoneRegistration(req.body && req.body.registrationToken);
+  const name = S(req.body && req.body.name, 40).trim();
+  if (!phone) return res.status(400).json({ error: "Сессия подтверждения истекла. Запросите новый SMS-код." });
+  if (name.length < 2) return res.status(400).json({ error: "Введите имя (не менее 2 символов)." });
+  const existing = db.prepare("SELECT * FROM users WHERE phone=?").get(phone);
+  if (existing) return res.json({ token: sign(existing.id), me: selfU(existing) });
+  const id = "u" + crypto.randomBytes(6).toString("hex");
+  const login = "phone_" + crypto.randomBytes(8).toString("hex");
+  const randomPassword = crypto.randomBytes(32).toString("hex");
+  try {
+    db.prepare("INSERT INTO users(id,login,pw,name,status,about,phone,phone_verified_at) VALUES(?,?,?,?,?,?,?,?)")
+      .run(id, login, hash(randomPassword), name, "В сети", "Я в NEXT CHAT", phone, Date.now());
+  } catch (e) {
+    if (String(e.message).includes("UNIQUE")) return res.status(409).json({ error: "Этот номер уже привязан к аккаунту. Войдите по SMS." });
+    throw e;
+  }
+  const created = getU(id);
+  res.json({ token: sign(id), me: selfU(created) });
+});
+
+// Перенос старого аккаунта без потери профиля и истории: доступен только из активной старой сессии.
+app.post("/api/auth/phone/link", auth, async (req, res) => {
+  try {
+    const phone = normalizePhone(req.body && req.body.phone), code = S(req.body && req.body.code, 10).trim();
+    if (!await checkPhoneCode(phone, code, req.ip)) return res.status(400).json({ error: "Неверный код. Попробуйте ещё раз." });
+    const occupied = db.prepare("SELECT id FROM users WHERE phone=? AND id<>?").get(phone, req.uid);
+    if (occupied) return res.status(409).json({ error: "Этот номер уже привязан к другому аккаунту." });
+    db.prepare("UPDATE users SET phone=?, phone_verified_at=? WHERE id=?").run(phone, Date.now(), req.uid);
+    res.json({ me: selfU(getU(req.uid)) });
+  } catch (e) {
+    if (e.twilioCode) console.warn("Twilio Verify link error", e.twilioCode);
+    res.status(e.status || 502).json({ error: e.message || "Не удалось привязать номер" });
+  }
+});
+
+// Новая авторизация NEXT CHAT: одноразовый код на электронную почту.
+app.post("/api/auth/email/start", async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body && req.body.email);
+    await sendEmailCode(email, req.ip);
+    res.json({ ok: true, message: "Код отправлен на почту" });
+  } catch (e) {
+    res.status(e.status || 502).json({ error: e.message || "Не удалось отправить письмо" });
+  }
+});
+
+app.post("/api/auth/email/check", (req, res) => {
+  try {
+    const email = normalizeEmail(req.body && req.body.email), code = S(req.body && req.body.code, 10).trim();
+    if (!checkEmailCode(email, code, req.ip)) return res.status(400).json({ error: "Неверный код. Проверьте письмо и попробуйте ещё раз." });
+    const existing = db.prepare("SELECT * FROM users WHERE email=?").get(email);
+    if (existing) return res.json({ token: sign(existing.id), me: selfU(existing) });
+    res.json({ needsName: true, registrationToken: signEmailRegistration(email) });
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message || "Не удалось проверить код" });
+  }
+});
+
+app.post("/api/auth/email/register", (req, res) => {
+  const email = verifyEmailRegistration(req.body && req.body.registrationToken);
+  const name = S(req.body && req.body.name, 40).trim();
+  if (!email) return res.status(400).json({ error: "Сессия подтверждения истекла. Запросите новый код из письма." });
+  if (name.length < 2) return res.status(400).json({ error: "Введите имя (не менее 2 символов)." });
+  const existing = db.prepare("SELECT * FROM users WHERE email=?").get(email);
+  if (existing) return res.json({ token: sign(existing.id), me: selfU(existing) });
+  const id = "u" + crypto.randomBytes(6).toString("hex");
+  const login = "email_" + crypto.randomBytes(8).toString("hex");
+  const randomPassword = crypto.randomBytes(32).toString("hex");
+  try {
+    db.prepare("INSERT INTO users(id,login,pw,name,status,about,email,email_verified_at) VALUES(?,?,?,?,?,?,?,?)")
+      .run(id, login, hash(randomPassword), name, "В сети", "Я в NEXT CHAT", email, Date.now());
+  } catch (e) {
+    if (String(e.message).includes("UNIQUE")) return res.status(409).json({ error: "Этот адрес уже связан с аккаунтом. Войдите по коду из письма." });
+    throw e;
+  }
+  res.json({ token: sign(id), me: selfU(getU(id)) });
+});
+
+// Связывание email с уже активным аккаунтом сохраняет прежний user.id, профиль и историю чатов.
+app.post("/api/auth/email/link", auth, (req, res) => {
+  try {
+    const email = normalizeEmail(req.body && req.body.email), code = S(req.body && req.body.code, 10).trim();
+    if (!checkEmailCode(email, code, req.ip)) return res.status(400).json({ error: "Неверный код. Проверьте письмо." });
+    const occupied = db.prepare("SELECT id FROM users WHERE email=? AND id<>?").get(email, req.uid);
+    if (occupied) return res.status(409).json({ error: "Этот адрес уже привязан к другому аккаунту." });
+    db.prepare("UPDATE users SET email=?, email_verified_at=? WHERE id=?").run(email, Date.now(), req.uid);
+    res.json({ me: selfU(getU(req.uid)) });
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message || "Не удалось привязать почту" });
+  }
+});
+
+// Старые phone/login endpoints оставлены для совместимости со старыми установленными версиями.
 app.post("/api/register", (req, res) => {
   const b = req.body || {}, login = S(b.login, 24).trim().toLowerCase(), name = S(b.name, 40).trim(), pw = String(b.pw || "");
   if (!name || !/^[a-z0-9_]{3,24}$/.test(login) || pw.length < 6) return res.status(400).json({ error: "Имя, логин (3–24: латиница, цифры, _) и пароль (от 6 символов) обязательны" });

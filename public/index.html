@@ -393,6 +393,20 @@ input:focus,textarea:focus{border-color:var(--tg-accent);box-shadow:0 0 0 2px co
 #auth{background:var(--tg-bg)!important;padding:20px}
 #auth .card{width:min(420px,100%);padding:30px}
 #auth .logo{font-size:31px!important}
+.email-auth{width:min(430px,100%);padding:30px 26px;border-radius:22px;background:#17212b;border:1px solid #2a3947;box-shadow:0 18px 56px #0007}
+.email-auth .logo{margin-bottom:20px}
+.email-auth .auth-kicker{font-size:13px;color:#8da2b5;text-align:center;margin:0 0 7px}
+.email-auth h1{font-size:23px;text-align:center;margin:0 0 8px;letter-spacing:-.3px}
+.email-auth .auth-copy{font-size:14px;line-height:1.5;text-align:center;color:#9eacb9;margin:0 0 22px}
+.email-auth input{height:52px!important;font-size:17px;border-radius:12px;background:#0e1620;border:1px solid #334453;margin-bottom:12px;text-align:left}
+.email-auth input.code{text-align:center;letter-spacing:9px;font-size:22px;font-weight:700}
+.email-auth .pri{height:50px;width:100%;border:0;border-radius:12px;background:#2b7bc5;box-shadow:none;animation:none}
+.email-auth .auth-foot{font-size:12px;line-height:1.45;color:#75899b;text-align:center;margin:15px 0 0}
+.email-auth .auth-back{background:transparent;border:0;color:#7db9ea;padding:8px 0;margin:0 0 12px;box-shadow:none}
+.email-auth .email-mark{width:58px;height:58px;border-radius:18px;background:#223c52;display:flex;align-items:center;justify-content:center;margin:0 auto 15px;font-size:28px;color:#75b9ec}
+.email-auth .err{text-align:center;margin:10px 0 0;min-height:20px}
+.email-auth .auth-session-note{font-size:12px;line-height:1.45;color:#d7c18d;background:#3a3324;border:1px solid #635332;padding:10px 12px;border-radius:10px;margin-bottom:14px}
+@media(max-width:600px){#auth{padding:18px;align-items:center}.email-auth{padding:26px 22px;border-radius:20px}.email-auth h1{font-size:22px}}
 #auth .tabs{padding:4px;background:#202b36;border-radius:11px;gap:4px}
 #auth .tabs button{border:0;background:transparent;color:#9eacb9;box-shadow:none}
 #auth .tabs button.on{background:#2b5278;color:#fff}
@@ -1019,6 +1033,8 @@ function applyChat(x){(x.users||[]).forEach(u=>{if(u.id!==D.me&&!user(u.id))D.us
  // Новые сообщения приходят от сервера в порядке приёма; не пересортировываем их по часам устройств.
  persist();renderList();renderSide();if(S.active===c.id)renderMsgs()}
 const Server={ev:[],on(f){this.ev.push(f)},emit(e){this.ev.forEach(f=>f(e))},
+ async acceptAuthSession(result){await start(result)},
+ async acceptPhoneSession(result){await start(result)},
  async register(name,login,pw){await start(await api("POST","/api/register",{name,login,pw}))},
  async login(login,pw){await start(await api("POST","/api/login",{login,pw}))},
  async search(q){if(!q.trim())return[];const r=await api("GET","/api/users?q="+encodeURIComponent(q.trim()));r.forEach(u=>{if(!user(u.id))D.users.push(u)});return r},
@@ -1042,14 +1058,19 @@ let androidUpdateInfo=null,forceAndroidUpdate=false,dismissedAndroidVersion="",a
 const closeM=()=>{if(forceAndroidUpdate&&androidUpdateInfo)return;if(S.inc)A.cdec();if(S.cl&&$("#ct"))A.cend();$("#ov").hidden=true;$("#ov").innerHTML=""};
 function readImg(f,max,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.8))};im.src=r.result};r.readAsDataURL(f)}
 function applyTheme(){document.documentElement.style.setProperty("--acc",D.set.acc);document.documentElement.classList.toggle("na",!D.set.anim)}
-/* ---- Авторизация ---- */
-let mode="login";
-function renderAuth(){const a=$("#auth");a.hidden=false;$("#app").hidden=true;const r=mode==="reg";
- a.innerHTML=`<div class="card p"><div class="logo" style="text-align:center;font-size:34px">➤ NEXT <b>CHAT</b></div><p class="mut" style="text-align:center;margin:4px 0 0">Все разговоры — в одном месте.</p>
- <div class="tabs"><button class="${r?"":"on"}" data-a="mode" data-i="login">Вход</button><button class="${r?"on":""}" data-a="mode" data-i="reg">Регистрация</button></div>
- ${r?`<input id="an" placeholder="Имя">`:""}<input id="al" placeholder="Логин"  autocomplete="username"><input id="ap" type="password" placeholder="Пароль"  autocomplete="current-password">
- ${D.sessionMessage?`<div class="session-note">${esc(D.sessionMessage)}</div>`:""}<div class="err" id="ae"></div><button class="pri auth-submit" data-a="auth">${r?"Создать аккаунт":"Войти"}</button>
- </div>`}
+/* ---- Авторизация по электронной почте ---- */
+let emailAuthStep="email", emailAuthAddress="", emailRegistrationToken="", emailLinkPending="";
+function renderAuth(){
+ const a=$("#auth");a.hidden=false;$("#app").hidden=true;
+ const note=D.sessionMessage?`<div class="auth-session-note">${esc(D.sessionMessage)}</div>`:"";
+ let content="";
+ if(emailAuthStep==="email") content=`<div class="email-mark">✉</div><h1>Вход в NEXT CHAT</h1><p class="auth-copy">Введите адрес электронной почты. Мы отправим код для входа или создания аккаунта.</p><input id="aemail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" value="${esc(emailAuthAddress)}"><button class="pri" data-a="emailSend">Получить код</button><p class="auth-foot">Код придёт на почту и будет действовать 10 минут.</p>`;
+ else if(emailAuthStep==="code") content=`<button class="auth-back" data-a="emailBack">← Изменить почту</button><div class="email-mark">✉</div><h1>Проверьте почту</h1><p class="auth-copy">Введите шестизначный код из письма, отправленного на <b>${esc(emailAuthAddress)}</b>.</p><input class="code" id="aemailcode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"><button class="pri" data-a="emailVerify">Подтвердить</button><button class="auth-back" style="display:block;margin:10px auto 0" data-a="emailResend">Отправить код ещё раз</button><p class="auth-foot">Не сообщайте код другим людям. Проверьте папку «Спам», если письма нет.</p>`;
+ else content=`<button class="auth-back" data-a="emailBack">← Назад</button><div class="email-mark">👤</div><h1>Как вас зовут?</h1><p class="auth-copy">Адрес <b>${esc(emailAuthAddress)}</b> подтверждён. Укажите имя для профиля NEXT CHAT.</p><input id="aemailname" maxlength="40" autocomplete="name" placeholder="Ваше имя"><button class="pri" data-a="emailRegister">Создать аккаунт</button>`;
+ a.innerHTML=`<div class="email-auth"><div class="logo" style="text-align:center;font-size:31px">➤ NEXT <b>CHAT</b></div>${note}${content}<div class="err" id="ae" role="alert" aria-live="polite"></div><p class="auth-foot">Вход и регистрация защищены подтверждением электронной почты.</p></div>`;
+ const focusId=emailAuthStep==="email"?"aemail":emailAuthStep==="code"?"aemailcode":"aemailname";
+ setTimeout(()=>{const el=$("#"+focusId);if(el)el.focus()},40);
+}
 /* ---- Рендер приложения ---- */
 function renderApp(){$("#auth").hidden=true;$("#app").hidden=false;applyTheme();renderTop();renderNav();renderList();renderMain();renderSide()}
 function renderTop(){const u=me();$("#chip").innerHTML=`${av(u,40)}<span>${esc(u.name)} ▾</span>`;const n=D.notifs.filter(x=>!x.r).length;$("#nb").hidden=!n;$("#nb").textContent=n}
@@ -1067,7 +1088,9 @@ function renderMain(){const M=$("#main"),v=S.view;
  if(v==="settings"){const s=D.set,tg=(k,l)=>`<div class="row"><span>${l}</span><button class="tg ${s[k]?"on":""}" data-a="tog" data-i="${k}"><i></i></button></div>`;
   M.innerHTML=`<div class="pg"><button class="back" data-a="back">← Назад</button><h2>Настройки</h2>${tg("sound","Звук сообщений")}<div class="row"><span>🔔 Уведомления на этом устройстве<div class="mut sm">${pushState()}</div></span><button data-a="pushOn">Включить</button></div>${tg("toast","Всплывающие уведомления")}${tg("anim","Анимации")}
   <div class="row"><span>Цвет акцента</span><div class="sws">${["#2d9bff","#00e5ff","#8a5bff","#ff3da8","#3dff7a"].map(c=>`<button data-a="acc" data-i="${c}" style="background:${c}"></button>`).join("")}</div></div>
-  <div class="row"><span>Сбросить настройки приложения</span><button data-a="reset">Сбросить</button></div><div class="row"><span>Аккаунт: @${esc(me().login)}</span><button data-a="logout">Выйти</button></div></div>`;return}
+  <div class="row"><span>Сбросить настройки приложения</span><button data-a="reset">Сбросить</button></div>
+  <div class="row"><span>Электронная почта<div class="mut sm">${me().email?esc(me().email):"Не привязана к этому аккаунту"}</div></span><button data-a="emailLinkOpen">${me().email?"Изменить":"Привязать"}</button></div>
+  <div class="row"><span>Аккаунт</span><button data-a="logout">Выйти</button></div></div>`;return}
  const c=chat(S.active);if(!c||!c.members.includes(D.me)){M.innerHTML=`<div class="empty hero"><div class="big">➤</div><h2>NEXT CHAT</h2>Выберите чат или создайте новый</div>`;return}
  const sub=c.type==="group"?`${c.members.length} участн.`:esc(other(c).status);
  M.innerHTML=`<div class="ch"><button class="back ic" data-a="back">←</button>${cav(c,44)}<div><b>${esc(cname(c))}</b><div class="mut sm" id="sub">${sub}</div></div><span class="sp"></span><button class="ic" data-a="call">📞</button><button class="ic" data-a="menu">⋮</button>
@@ -1113,8 +1136,37 @@ Server.on(({cid,m})=>{if(D.me===null)return;{const e=$("#sub"),c0=chat(cid);if(e
  renderTop();renderList();renderSide();if(inChat)renderMsgs()});
 /* ---- Действия ---- */
 const A={
- mode(i){mode=i;renderAuth()},
- async auth(){try{const l=$("#al").value,p=$("#ap").value;if(mode==="reg")await Server.register($("#an").value,l,p);else await Server.login(l,p);migrate();S.view="chats";S.active=null;renderApp()}catch(e){$("#ae").textContent=String(e)}},
+ async emailSend(){
+  const email=String($("#aemail")?.value||"").trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){const e=$("#ae");if(e)e.textContent="Введите корректный адрес электронной почты.";return}
+  emailAuthAddress=email;
+  const btn=document.querySelector('[data-a="emailSend"]');if(btn)btn.disabled=true;
+  try{await api("POST","/api/auth/email/start",{email});emailAuthStep="code";renderAuth();toast("Код отправлен на почту")}
+  catch(err){const e=$("#ae");if(e)e.textContent=String(err);if(btn)btn.disabled=false}
+ },
+ async emailVerify(){
+  const code=String($("#aemailcode")?.value||"").replace(/\D/g,"");
+  if(!/^\d{6}$/.test(code)){const e=$("#ae");if(e)e.textContent="Введите шестизначный код из письма.";return}
+  const btn=document.querySelector('[data-a="emailVerify"]');if(btn)btn.disabled=true;
+  try{
+   const result=await api("POST","/api/auth/email/check",{email:emailAuthAddress,code});
+   if(result.token){await Server.acceptAuthSession(result);emailAuthStep="email";emailAuthAddress="";emailRegistrationToken="";migrate();S.view="chats";S.active=null;renderApp();return}
+   if(result.needsName&&result.registrationToken){emailRegistrationToken=result.registrationToken;emailAuthStep="name";renderAuth();return}
+   throw "Не удалось завершить вход. Запросите новый код.";
+  }catch(err){const e=$("#ae");if(e)e.textContent=String(err);if(btn)btn.disabled=false}
+ },
+ async emailRegister(){
+  const name=String($("#aemailname")?.value||"").trim();
+  if(name.length<2){const e=$("#ae");if(e)e.textContent="Введите имя — минимум 2 символа.";return}
+  const btn=document.querySelector('[data-a="emailRegister"]');if(btn)btn.disabled=true;
+  try{const result=await api("POST","/api/auth/email/register",{registrationToken:emailRegistrationToken,name});await Server.acceptAuthSession(result);emailAuthStep="email";emailAuthAddress="";emailRegistrationToken="";migrate();S.view="chats";S.active=null;renderApp()}
+  catch(err){const e=$("#ae");if(e)e.textContent=String(err);if(btn)btn.disabled=false}
+ },
+ async emailResend(){try{await api("POST","/api/auth/email/start",{email:emailAuthAddress});toast("Новый код отправлен на почту")}catch(err){const e=$("#ae");if(e)e.textContent=String(err)}},
+ emailBack(){emailAuthStep="email";emailRegistrationToken="";renderAuth()},
+ emailLinkOpen(){emailLinkPending="";modal(`<h3>Привязать электронную почту</h3><p class="mut sm">Подтвердите свой адрес, чтобы входить в этот же аккаунт по email. Профиль, друзья и переписки сохранятся.</p><input id="linkEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com"><div id="linkErr" class="err"></div><button class="pri" data-a="emailLinkSend">Отправить код</button><button data-a="closem">Отмена</button>`)},
+ async emailLinkSend(){const email=String($("#linkEmail")?.value||"").trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){if($("#linkErr"))$("#linkErr").textContent="Введите корректный адрес электронной почты.";return}try{await api("POST","/api/auth/email/start",{email});emailLinkPending=email;modal(`<h3>Подтвердите почту</h3><p class="mut sm">Введите шестизначный код из письма, отправленного на ${esc(emailLinkPending)}.</p><input id="linkEmailCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Код из письма"><div id="linkErr" class="err"></div><button class="pri" data-a="emailLinkVerify">Подтвердить и сохранить</button><button data-a="emailLinkOpen">Изменить адрес</button>`) }catch(err){if($("#linkErr"))$("#linkErr").textContent=String(err)}},
+ async emailLinkVerify(){const code=String($("#linkEmailCode")?.value||"").replace(/\D/g,"");try{const result=await api("POST","/api/auth/email/link",{email:emailLinkPending,code});if(result.me){const i=D.users.findIndex(u=>u.id===D.me);if(i>=0)D.users[i]=result.me;else D.users.push(result.me);persist();closeM();renderMain();toast("Почта привязана. Профиль и переписки сохранены.")}}catch(err){if($("#linkErr"))$("#linkErr").textContent=String(err)}},
  nav(i){S.view=i;$("#app").dataset.m=["profile","settings"].includes(i)?"main":"list";$("#np").hidden=true;renderNav();renderList();renderMain()},
  open(i){S.reply=S.edit=null;S.find="";S.active=i;const c=chat(i);c.un[D.me]=0;save();S.view=S.view==="friends"?"chats":S.view;$("#app").dataset.m="main";renderNav();renderList();renderMain();renderSide()},
  back(){$("#app").dataset.m="list";if(["profile","settings"].includes(S.view))A.nav("chats")},
@@ -1183,7 +1235,9 @@ react(i){const[k,e]=i.split("|"),m=chat(S.active).msgs.find(x=>x.id===k);m.rx=m.
  moremsgs(){(S.lim=S.lim||{})[S.active]=((S.lim||{})[S.active]||150)+150;renderMsgs()},
  vplay(i){const c=chat(S.active),m=c&&c.msgs.find(x=>x.id===i);if(!m||!m.aud)return;if(vpId===i){VA.paused?VA.play():VA.pause();return}VA.pause();vpId=i;VA.src=m.aud;VA.play().catch(()=>toast("Не удалось воспроизвести"));vpSync()},
  vseek(i,t,e){if(vpId!==i||!isFinite(VA.duration)||!VA.duration)return A.vplay(i);const r=t.getBoundingClientRect();VA.currentTime=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*VA.duration},
- logout(){D.me=null;D.token=null;D.sessionMessage="";D.users=[];D.chats=[];D.notifs=[];try{ws&&ws.close()}catch(e){}ws=null;persist();renderAuth()}};
+ logout(){if(me()&&!me().email){modal(`<h3>Сначала привяжите почту</h3><p class="mut sm">У этого аккаунта ещё нет подтверждённого email. Привяжите его, чтобы после выхода можно было снова войти в прежний профиль и сохранить доступ к друзьям и перепискам.</p><button class="pri" data-a="emailLinkOpen">Привязать почту</button><button data-a="logoutAnyway">Выйти без привязки</button><button data-a="closem">Остаться в аккаунте</button>`);return}A.logoutNow()},
+ logoutAnyway(){A.logoutNow()},
+ logoutNow(){D.me=null;D.token=null;D.sessionMessage="";D.users=[];D.chats=[];D.notifs=[];try{ws&&ws.close()}catch(e){}ws=null;persist();renderAuth()}};
 // Контекстное меню сообщения: долгое нажатие на телефоне, правая кнопка на ПК.
 let holdTimer=null, holdTarget=null, suppressMsgClick=false;
 const clearHold=()=>{if(holdTimer)clearTimeout(holdTimer);holdTimer=null;holdTarget=null};
@@ -1272,13 +1326,13 @@ document.addEventListener("click",e=>{
  if(suppressMsgClick){suppressMsgClick=false;return;}
  const t=e.target.closest("[data-a]");if(t){A[t.dataset.a]?.(t.dataset.i,t,e);return}
  if(!e.target.closest("#np,.hb"))$("#np").hidden=true;if(!e.target.closest(".sw"))$("#res").hidden=true;if(e.target.id==="ov")closeM()});
-document.addEventListener("keydown",e=>{if(e.key==="Enter"){if(e.target.id==="mi")A.send();if(["al","ap","an"].includes(e.target.id))A.auth()}if(e.key==="Escape")closeM()});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"){if(e.target.id==="mi")A.send();if(e.target.id==="aemail")A.emailSend();if(e.target.id==="aemailcode")A.emailVerify();if(e.target.id==="aemailname")A.emailRegister();if(e.target.id==="linkEmail")A.emailLinkSend();if(e.target.id==="linkEmailCode")A.emailLinkVerify()}if(e.key==="Escape")closeM()});
 $("#file").addEventListener("change",e=>{const f=e.target.files[0],m=e.target.dataset.mode;e.target.value="";e.target.dataset.mode="";if(!f)return;
  if(m==="doc"){upFile(f);return}
  if(m==="av")readImg(f,256,d=>{me().avatar=d;save();renderApp()});
  else readImg(f,900,async d=>{await Server.send(S.active,"",d);renderMsgs();renderList()})});
 async function doSearch(){const q=$("#q").value,r=$("#res");if(!q.trim()){r.hidden=true;return}const L=await Server.search(q);r.hidden=false;
- r.innerHTML=L.map(u=>`<div class="it">${av(u,38)}<div class="i"><b>${esc(u.name)}</b><div class="mut sm">@${esc(u.login)}</div></div>${me().friends.includes(u.id)?"":`<button data-a="addf" data-i="${u.id}">＋ Друг</button>`}<button data-a="dm" data-i="${u.id}">✉</button></div>`).join("")||'<div class="empty">Никого не найдено</div>'}
+ r.innerHTML=L.map(u=>`<div class="it">${av(u,38)}<div class="i"><b>${esc(u.name)}</b><div class="mut sm">${esc(u.status||"Пользователь NEXT CHAT")}</div></div>${me().friends.includes(u.id)?"":`<button data-a="addf" data-i="${u.id}">＋ Друг</button>`}<button data-a="dm" data-i="${u.id}">✉</button></div>`).join("")||'<div class="empty">Никого не найдено</div>'}
 $("#q").addEventListener("input",doSearch);
 
 /* ---- Голосовые: плеер с волной; воспроизведение не прерывается при обновлении чата ---- */
@@ -1329,7 +1383,7 @@ async function checkAndroidUpdate(){
 /* ---- Старт ---- */
 
 document.addEventListener("input",e=>{if(e.target.id==="fq"){S.find=e.target.value;renderMsgs()}});
-(async()=>{applyTheme();if(D.token&&D.me&&user(D.me)){renderApp();try{await loadState();migrate();renderApp();connect();save()}catch(e){if(e==="auth"){D.token=null;D.sessionMessage="Сессия завершилась. Войдите под прежним логином и паролем — локальные данные приложения не очищены.";persist();renderAuth()}else connect()}}else renderAuth()})();
+(async()=>{applyTheme();if(D.token&&D.me&&user(D.me)){renderApp();try{await loadState();migrate();renderApp();connect();save()}catch(e){if(e==="auth"){D.token=null;D.sessionMessage="Если это ваш прежний аккаунт, не удаляйте активную сессию на другом устройстве: откройте там Настройки → Электронная почта → Привязать, чтобы сохранить доступ к прежнему профилю и чатам.";persist();renderAuth()}else connect()}}else renderAuth()})();
 checkAndroidUpdate();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkAndroidUpdate()});
 </script>

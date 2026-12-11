@@ -19,3 +19,8 @@ services:
         value: "true"
       - key: SECRET
         generateValue: true
+
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: "NEXT CHAT <onboarding@resend.dev>"
