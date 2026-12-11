@@ -16,7 +16,14 @@ npm start
 4. Environment: добавьте `SECRET` — длинная случайная строка (для подписи входа).
 5. Готово: адрес вида `https://next-chat-xxxx.onrender.com` (HTTPS нужен для микрофона и звонков).
 
-**Важно про бесплатный тариф:** сервис «засыпает» без активности, а база и загруженные файлы хранятся на диске, который при каждом обновлении очищается. Для постоянных данных подключите Render Disk (платно), смонтируйте его в `/var/data` и задайте `DATA_DIR=/var/data`. Позже базу можно перенести на PostgreSQL.
+**Важно про сохранность аккаунтов:** файловая система Render без постоянного диска временная — SQLite-база и загруженные файлы удаляются при redeploy/restart. В `render.yaml` теперь настроен платный план Starter и постоянный диск 1 ГБ в `/var/data`; сервер использует его через `DATA_DIR=/var/data`. При синхронизации Blueprint проверьте, что диск действительно подключён к сервису. Не удаляйте диск и не меняйте `SECRET` без необходимости: `SECRET` подписывает токены входа.
+
+## Обновления Android
+Приложение Android проверяет `/api/app-update` при запуске. Настройки лежат в `public/app-update.json`. Для каждого нового APK:
+1. Увеличьте `window.NEXT_APP_VERSION` в `public/native-config.js`.
+2. В `public/app-update.json` укажите новый `latestVersion`, при необходимости `minimumVersion`, и HTTPS-ссылку на APK или страницу Google Play в `downloadUrl`.
+3. Соберите APK и разместите его по этой ссылке. Старое приложение покажет окно обновления; при обязательном обновлении кнопку «Позже» не покажет.
+4. APK должен иметь тот же Android applicationId (`com.nextchat.app`) и быть подписан тем же постоянным ключом, что и предыдущая версия. `versionCode` Android-сборки также должен увеличиваться на каждом релизе (число находится в `scripts/configure_android_build.py`). Для тестов оставлен workflow `nextchat_android_apk` (debug); для обновляемых APK используйте `nextchat_android_release` с постоянным keystore. Без одинаковой подписи Android не установит APK поверх предыдущей версии.
 
 ## Приложения
 - **Windows / Mac:** папка `electron/` — впишите адрес в `main.js`, затем `npm install && npm run build` (Windows .exe собирается на Windows, Mac .dmg — на Mac).

@@ -31,7 +31,7 @@ workflows:
       - /tmp/xcodebuild_logs/*.log
 
   nextchat_android_apk:
-    name: NEXT CHAT Android APK
+    name: NEXT CHAT Android APK (debug)
     max_build_duration: 60
     instance_type: mac_mini_m2
     environment:
@@ -47,10 +47,43 @@ workflows:
       - name: Add microphone permissions
         script: |
           perl -pi -e 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application|' android/app/src/main/AndroidManifest.xml
-      - name: Build APK
+      - name: Set Android version
+        script: python3 scripts/configure_android_build.py
+      - name: Build debug APK
         script: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+    artifacts:
+      - android/app/build/outputs/**/*.apk
+
+  # Для реальных обновлений используйте release workflow с постоянным keystore.
+  # Сначала загрузите keystore в Codemagic под reference: nextchat_release_keystore.
+  nextchat_android_release:
+    name: NEXT CHAT Android APK (signed release)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      android_signing:
+        - nextchat_release_keystore
+      node: 22.21.1
+      java: 21
+    scripts:
+      - name: Install npm dependencies
+        script: npm install
+      - name: Generate the Android project
+        script: npx cap add android
+      - name: Sync Capacitor assets
+        script: npx cap sync android
+      - name: Add microphone permissions
+        script: |
+          perl -pi -e 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application|' android/app/src/main/AndroidManifest.xml
+      - name: Configure stable release signing and version
+        script: python3 scripts/configure_android_build.py --release
+      - name: Build signed release APK
+        script: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease
     artifacts:
       - android/app/build/outputs/**/*.apk

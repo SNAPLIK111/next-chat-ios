@@ -3,12 +3,39 @@
 const express = require("express"), http = require("http"), path = require("path"), fs = require("fs"), crypto = require("crypto");
 const { WebSocketServer } = require("ws"), Database = require("better-sqlite3");
 const PORT = process.env.PORT || 3000;
-const DATA = process.env.DATA_DIR || path.join(__dirname, "..", "data");
+const LEGACY_DATA = path.resolve(path.join(__dirname, "..", "data"));
+const DATA = path.resolve(process.env.DATA_DIR || LEGACY_DATA);
 const SECRET = process.env.SECRET || "dev-secret-change-me";
+
+// На Render не разрешаем незаметно запускаться без DATA_DIR: иначе SQLite
+// снова окажется на эфемерной файловой системе и исчезнет после Deploy.
+if (process.env.REQUIRE_PERSISTENT_DATA === "true" && !process.env.DATA_DIR) {
+  throw new Error("DATA_DIR не задан. Укажите постоянный диск, например /var/data.");
+}
+
+// При первом подключении постоянного диска переносим старую базу и вложения,
+// если прежняя папка data ещё доступна. WAL копируется вместе с базой.
+if (DATA !== LEGACY_DATA) {
+  const oldDb = path.join(LEGACY_DATA, "nextchat.db");
+  const newDb = path.join(DATA, "nextchat.db");
+  if (!fs.existsSync(newDb) && fs.existsSync(oldDb)) {
+    fs.mkdirSync(DATA, { recursive: true });
+    fs.copyFileSync(oldDb, newDb);
+    const oldWal = oldDb + "-wal";
+    if (fs.existsSync(oldWal)) fs.copyFileSync(oldWal, newDb + "-wal");
+    const oldUploads = path.join(LEGACY_DATA, "uploads");
+    if (fs.existsSync(oldUploads)) {
+      fs.cpSync(oldUploads, path.join(DATA, "uploads"), { recursive: true, force: true, errorOnExist: false });
+    }
+    console.log("Перенесены прежняя база NEXT CHAT и файлы в DATA_DIR.");
+  }
+}
 fs.mkdirSync(path.join(DATA, "uploads"), { recursive: true });
 
 const db = new Database(path.join(DATA, "nextchat.db"));
 db.pragma("journal_mode = WAL");
+db.pragma("synchronous = FULL");
+db.pragma("busy_timeout = 5000");
 db.exec(`
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, login TEXT UNIQUE, pw TEXT, name TEXT, status TEXT DEFAULT '', about TEXT DEFAULT '', avatar TEXT DEFAULT '', friends TEXT DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, meta TEXT);
@@ -133,6 +160,10 @@ app.post("/api/push/subscribe", auth, (req, res) => {
   if (!webpush || !b.endpoint || !b.keys) return res.status(400).json({ error: "Push недоступен" });
   db.prepare("INSERT OR REPLACE INTO push_subs(endpoint,user,json) VALUES(?,?,?)").run(S(b.endpoint, 1000), req.uid, JSON.stringify({ endpoint: b.endpoint, keys: b.keys }));
   res.json({ ok: true });
+});
+app.get("/api/app-update", (req, res) => {
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate");
+  res.sendFile(path.join(__dirname, "..", "public", "app-update.json"));
 });
 app.get("/healthz", (q, r) => r.send("ok"));
 // ICE configuration for WebRTC. Configure TURN_URL, TURN_USERNAME and TURN_CREDENTIAL
