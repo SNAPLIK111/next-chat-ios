@@ -62,6 +62,33 @@ const fails = new Map(); setInterval(() => fails.clear(), 15 * 60 * 1000);
 
 // ---- WebSocket-клиенты ----
 const clients = new Map();
+
+// ---- Web Push: уведомления, когда приложение закрыто (iPhone «На экран Домой», Android, ПК) ----
+db.exec(`CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY, user TEXT, json TEXT);
+CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);`);
+let webpush = null, vapidPub = "";
+try {
+  webpush = require("web-push");
+  const kv = k => (db.prepare("SELECT v FROM kv WHERE k=?").get(k) || {}).v;
+  let pub = process.env.VAPID_PUBLIC || kv("vapid_pub"), priv = process.env.VAPID_PRIVATE || kv("vapid_priv");
+  if (!pub || !priv) {
+    const k = webpush.generateVAPIDKeys(); pub = k.publicKey; priv = k.privateKey;
+    db.prepare("INSERT OR REPLACE INTO kv(k,v) VALUES('vapid_pub',?),('vapid_priv',?)").run(pub, priv);
+  }
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "https://nextchat-yz64.onrender.com", pub, priv);
+  vapidPub = pub;
+} catch (e) { console.warn("Web Push отключён:", e.message); webpush = null; }
+const pendingCalls = new Map();
+function notify(uid, payload, opt) {
+  if (!webpush) return false;
+  const live = clients.get(uid);
+  if (live && [...live].some(w => w.vis)) return false; // приложение открыто и видно — уведомление не нужно
+  const rows = db.prepare("SELECT endpoint,json FROM push_subs WHERE user=?").all(uid);
+  for (const r of rows) webpush.sendNotification(JSON.parse(r.json), JSON.stringify(payload), opt || { TTL: 3600 })
+    .catch(e => { if (e.statusCode === 404 || e.statusCode === 410) db.prepare("DELETE FROM push_subs WHERE endpoint=?").run(r.endpoint); });
+  return rows.length > 0;
+}
+const preview = m => m.aud ? "🎤 Голосовое сообщение" : m.img ? "📷 Фото" : m.file ? "📄 " + S(m.file.name, 60) : m.poll ? "📊 " + S(m.poll.q, 80) : (S(m.text, 140) || "Сообщение");
 const emit = (uid, obj, skipCid) => {
   const set = clients.get(uid); if (!set) return;
   const d = JSON.stringify(obj);
@@ -100,6 +127,13 @@ const fullChat = id => {
   return { id, meta: JSON.parse(r.meta), msgs };
 };
 
+app.get("/api/push/key", (q, r) => r.json({ key: vapidPub }));
+app.post("/api/push/subscribe", auth, (req, res) => {
+  const b = req.body || {};
+  if (!webpush || !b.endpoint || !b.keys) return res.status(400).json({ error: "Push недоступен" });
+  db.prepare("INSERT OR REPLACE INTO push_subs(endpoint,user,json) VALUES(?,?,?)").run(S(b.endpoint, 1000), req.uid, JSON.stringify({ endpoint: b.endpoint, keys: b.keys }));
+  res.json({ ok: true });
+});
 app.get("/healthz", (q, r) => r.send("ok"));
 // ICE configuration for WebRTC. Configure TURN_URL, TURN_USERNAME and TURN_CREDENTIAL
 // in the hosting environment to support restrictive mobile/carrier NATs.
@@ -146,7 +180,7 @@ app.get("/api/sync", auth, (req, res) => {
 });
 
 app.post("/api/sync", auth, (req, res) => {
-  const uid = req.uid, b = req.body || {}, cli = req.headers["x-client"], sends = [];
+  const uid = req.uid, b = req.body || {}, cli = req.headers["x-client"], sends = [], notes = [];
   const times = {};
   let prof = null;
   try {
@@ -173,7 +207,7 @@ app.post("/api/sync", auth, (req, res) => {
           canMeta = true;
         }
         if (!meta) throw new Error("Нет данных чата");
-        const changed = [], deleted = [];
+        const changed = [], deleted = [], fresh = [];
         for (const m of Array.isArray(ch.msgs) ? ch.msgs : []) {
           if (!m || typeof m.id !== "string") continue;
           const ex = db.prepare("SELECT t FROM msgs WHERE chat=? AND id=?").get(id, m.id);
@@ -187,13 +221,14 @@ app.post("/api/sync", auth, (req, res) => {
           if (ex) db.prepare("UPDATE msgs SET json=? WHERE chat=? AND id=?").run(j, id, m.id);
           else db.prepare("INSERT INTO msgs(chat,id,t,json) VALUES(?,?,?,?)").run(id, m.id, serverTime, j);
           (times[id] ||= {})[m.id] = serverTime;
-          changed.push(saved);
+          changed.push(saved); if (!ex) fresh.push(saved);
         }
         for (const k of Array.isArray(ch.del) ? ch.del : []) {
           const ex = db.prepare("SELECT json FROM msgs WHERE chat=? AND id=?").get(id, String(k));
           if (ex && (JSON.parse(ex.json).from === uid || meta.owner === uid)) { db.prepare("DELETE FROM msgs WHERE chat=? AND id=?").run(id, String(k)); deleted.push(String(k)); }
         }
         const members = db.prepare("SELECT user FROM members WHERE chat=?").all(id).map(r => r.user);
+        for (const m of fresh) for (const t of members) if (t !== uid) notes.push([t, m, meta]);
         for (const t of new Set([...prev, ...members])) {
           let payload;
           if (members.includes(t) && !prev.has(t)) { const c = fullChat(id); payload = { ...c, users: c.meta.members.map(getU).filter(Boolean).map(pub) }; }
@@ -213,6 +248,10 @@ app.post("/api/sync", auth, (req, res) => {
     })();
   } catch (e) { return res.status(400).json({ error: e.message || "Ошибка" }); }
   for (const [t, o] of sends) emit(t, o, t === uid ? cli : undefined);
+  for (const [t, m, meta] of notes) {
+    const from = (getU(m.from) || {}).name || "NEXT CHAT";
+    notify(t, { title: meta.type === "group" ? S(meta.name, 40) : from, body: (meta.type === "group" ? from + ": " : "") + preview(m), tag: "chat-" + meta.id, url: "/" });
+  }
   if (prof) for (const t of clients.keys()) emit(t, { t: "user", user: prof }, t === uid ? cli : undefined);
   res.json({ ok: true, times });
 });
@@ -242,12 +281,28 @@ wss.on("connection", (w, req) => {
   w.cid = q.get("c") || ""; w.alive = true;
   (clients.get(uid) || clients.set(uid, new Set()).get(uid)).add(w);
   w.on("pong", () => { w.alive = true; });
+  w.vis = false;
+  const pc = pendingCalls.get(uid); // звонок, пришедший пока приложение было закрыто
+  if (pc) { pendingCalls.delete(uid); if (pc.exp > Date.now()) for (const m of pc.msgs) w.send(JSON.stringify(m)); }
   w.on("message", d => {
     let m; try { m = JSON.parse(d); } catch (e) { return; }
+    if (m.t === "vis") { w.vis = !!m.v; return; }
     if (m.t !== "sig") return;
-    const to = String(m.to);
-    if (!clients.get(to) || !clients.get(to).size) return w.send(JSON.stringify({ t: "sig", from: to, k: "end" }));
-    emit(to, { ...m, t: "sig", from: uid });
+    const to = String(m.to), live = clients.get(to), out = { ...m, t: "sig", from: uid }, has = !!(live && live.size);
+    if (m.k === "offer") {
+      if (has) emit(to, out);
+      if (has && [...live].some(x => x.vis)) return;
+      const caller = getU(uid) || {};
+      const pushed = notify(to, { title: "📞 Входящий звонок", body: caller.name || "NEXT CHAT", tag: "call", url: "/", call: true }, { TTL: 45, urgency: "high" });
+      if (pushed) pendingCalls.set(to, { from: uid, exp: Date.now() + 45000, msgs: [out] });
+      else if (!has) w.send(JSON.stringify({ t: "sig", from: to, k: "end" }));
+      return;
+    }
+    const p = pendingCalls.get(to), mine = !!(p && p.from === uid);
+    if (mine) { if (m.k === "end") pendingCalls.delete(to); else if (p.msgs.length < 60) p.msgs.push(out); }
+    if (m.k === "answer" || m.k === "end") pendingCalls.delete(uid);
+    if (!has) { if (!mine) w.send(JSON.stringify({ t: "sig", from: to, k: "end" })); return; }
+    emit(to, out);
   });
   w.on("close", () => { const s = clients.get(uid); if (s) { s.delete(w); if (!s.size) clients.delete(uid); } });
 });
