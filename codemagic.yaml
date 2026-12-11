@@ -1,4 +1,26 @@
 workflows:
+  # Для установки через i4Tools на Windows: IPA собирается без подписи,
+  # затем i4Tools подписывает его Apple ID для подключённого iPhone.
+  nextchat_ios_unsigned:
+    name: NEXT CHAT iOS unsigned IPA (для i4Tools)
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      node: 22.21.1
+    scripts:
+      - name: Install npm dependencies
+        script: npm install
+      - name: Generate the iOS project
+        script: npx cap add ios
+      - name: Sync Capacitor assets
+        script: npx cap sync ios
+      - name: Build unsigned IPA for iPhone
+        script: bash scripts/build_ios_unsigned_ipa.sh
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
   nextchat_ios_adhoc:
     name: NEXT CHAT iOS Ad Hoc IPA
     max_build_duration: 120
