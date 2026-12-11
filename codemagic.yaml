@@ -6,7 +6,7 @@ workflows:
     max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
-      xcode: latest
+      xcode: 27.1
       node: 22.21.1
     scripts:
       - name: Install npm dependencies
