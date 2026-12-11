@@ -1024,6 +1024,60 @@ button:active{animation:nc-button-tap .18s ease-out}
 @media(prefers-reduced-motion:reduce){#app:not([hidden]),#list,#main,#list .chat-row,#msgs .m.fresh,button:active{animation:none!important}}
 .na #app:not([hidden]),.na #list,.na #main,.na #list .chat-row,.na #msgs .m.fresh,.na button:active{animation:none!important}
 
+
+
+/* NEXT CHAT 1.0.7 — полноценные переходы между экранами и вкладками */
+@keyframes nc-screen-forward{
+  from{opacity:0;transform:translate3d(30px,0,0) scale(.988);filter:blur(2px)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+}
+@keyframes nc-screen-back{
+  from{opacity:0;transform:translate3d(-30px,0,0) scale(.988);filter:blur(2px)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+}
+@keyframes nc-screen-soft{
+  from{opacity:0;transform:translate3d(0,12px,0) scale(.994)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+@keyframes nc-auth-enter{
+  from{opacity:0;transform:translate3d(0,18px,0) scale(.975);filter:blur(5px)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+}
+@keyframes nc-tab-select{
+  0%{opacity:.72;transform:scale(.94)}
+  70%{transform:scale(1.035)}
+  100%{opacity:1;transform:scale(1)}
+}
+@keyframes nc-overlay-in{from{opacity:0}to{opacity:1}}
+@keyframes nc-menu-in{from{opacity:0;transform:translate3d(0,-7px,0) scale(.97)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+.nc-enter-forward{animation:nc-screen-forward .34s cubic-bezier(.2,.8,.2,1) both!important;will-change:transform,opacity,filter}
+.nc-enter-back{animation:nc-screen-back .34s cubic-bezier(.2,.8,.2,1) both!important;will-change:transform,opacity,filter}
+.nc-enter-soft{animation:nc-screen-soft .3s cubic-bezier(.2,.8,.2,1) both!important;will-change:transform,opacity}
+.auth-card{animation:nc-auth-enter .48s cubic-bezier(.2,.8,.2,1) both}
+#nav button{transition:background .24s ease,border-color .24s ease,color .24s ease,transform .2s ease,box-shadow .24s ease}
+#nav button.on{animation:nc-tab-select .28s cubic-bezier(.2,.8,.2,1) both}
+#nav button em{transition:transform .24s cubic-bezier(.2,.8,.2,1),filter .24s ease}
+#nav button.on em{transform:translateY(-1px) scale(1.08)}
+#list .lh,#main .ch{transition:background .25s ease,border-color .25s ease}
+#side{transition:opacity .25s ease,transform .25s ease}
+#ov:not([hidden]){animation:nc-overlay-in .2s ease both}
+#ov:not([hidden])>.p{animation:nc-screen-soft .3s cubic-bezier(.2,.8,.2,1) both}
+#np:not([hidden]){animation:nc-menu-in .22s cubic-bezier(.2,.8,.2,1) both}
+.menu:not([hidden]){animation:nc-menu-in .18s cubic-bezier(.2,.8,.2,1) both;transform-origin:top right}
+#msgs .m{transition:background .2s ease,border-color .2s ease,box-shadow .2s ease}
+#main .pg h2{animation:nc-screen-soft .28s ease both}
+#main .pg .row{animation:nc-screen-soft .28s ease both}
+#main .pg .row:nth-of-type(2){animation-delay:.025s}
+#main .pg .row:nth-of-type(3){animation-delay:.05s}
+#main .pg .row:nth-of-type(4){animation-delay:.075s}
+#main .pg .row:nth-of-type(5){animation-delay:.1s}
+#main .pg .row:nth-of-type(6){animation-delay:.125s}
+#main .pg .row:nth-of-type(7){animation-delay:.15s}
+#main .pg .row:nth-of-type(8){animation-delay:.175s}
+@media(prefers-reduced-motion:reduce){
+  .nc-enter-forward,.nc-enter-back,.nc-enter-soft,.auth-card,#nav button.on,#ov:not([hidden]),#ov:not([hidden])>.p,#np:not([hidden]),.menu:not([hidden]),#main .pg h2,#main .pg .row{animation:none!important;filter:none!important;transform:none!important}
+}
+
 </style>
 </head>
 <body>
@@ -1173,8 +1227,23 @@ function renderAuth(){
  a.innerHTML=`<div class="email-auth auth-card">${authMode==="profile"?`<div class="logo auth-logo">NEXT <b>CHAT</b></div>`:`<div class="logo auth-logo">NEXT <b>CHAT</b></div>`}${note}${content}<div class="err" id="ae" role="alert" aria-live="polite"></div>${authMode==="profile"?"":'<p class="auth-foot auth-privacy">Ваш аккаунт и переписки доступны только после входа по вашему логину и паролю.</p>'}</div>`;
  if(authMode==="profile")setTimeout(()=>$("#onboardName")?.focus(),40);else setTimeout(()=>$("#alogin")?.focus(),40);
 }
+/* ---- Переходы между экранами и вкладками ---- */
+function motionDisabled(){return document.documentElement.classList.contains("na")||(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)}
+function animatePanel(target,direction="forward"){
+ const app=$("#app");if(!app||app.hidden||motionDisabled())return;
+ const cls=direction==="back"?"nc-enter-back":direction==="soft"?"nc-enter-soft":"nc-enter-forward";
+ const els=target==="list"?[$("#list"),$("#nav")]:target==="main"?[$("#main"),$("#side")]:[$("#list"),$("#nav"),$("#main"),$("#side")];
+ requestAnimationFrame(()=>els.filter(Boolean).forEach((el,index)=>{
+  el.classList.remove("nc-enter-forward","nc-enter-back","nc-enter-soft");
+  void el.offsetWidth;
+  el.classList.add(target==="main"&&el.id==="side"?"nc-enter-soft":cls);
+  setTimeout(()=>el.classList.remove("nc-enter-forward","nc-enter-back","nc-enter-soft"),460+index*10);
+ }));
+}
+const navOrder={chats:0,friends:1,groups:2,profile:3,settings:4};
+function navDirection(from,to){return (navOrder[to]??0)<(navOrder[from]??0)?"back":"forward"}
 /* ---- Рендер приложения ---- */
-function renderApp(){$("#auth").hidden=true;$("#app").hidden=false;applyTheme();renderTop();renderNav();renderList();renderMain();renderSide()}
+function renderApp(){const entering=$("#app").hidden;$("#auth").hidden=true;$("#app").hidden=false;applyTheme();renderTop();renderNav();renderList();renderMain();renderSide();if(entering)animatePanel("all","forward")}
 function renderTop(){const u=me();$("#chip").innerHTML=`${av(u,40)}<span>${esc(u.name)} ▾</span>`;const n=D.notifs.filter(x=>!x.r).length;$("#nb").hidden=!n;$("#nb").textContent=n}
 function renderNav(){const t=[["chats","💬","Чаты"],["friends","🧑‍🤝‍🧑","Друзья"],["groups","👥","Группы"],["profile","👤","Профиль"],["settings","⚙️","Настройки"]];
  $("#nav").innerHTML=t.map(([k,i,l])=>`<button class="${S.view===k?"on":""}" data-a="nav" data-i="${k}"><em>${i}</em>${l}</button>`).join("")}
@@ -1246,9 +1315,9 @@ const A={
  finishProfile(){const name=String($("#onboardName")?.value||"").trim(),about=String($("#onboardAbout")?.value||"").trim(),err=$("#ae");if(name.length<2){if(err)err.textContent="Введите имя и фамилию (не менее 2 символов).";return}const u=me();if(!u)return;u.name=name;u.status="В сети";u.about=about;u.avatar=onboardAvatar||"";save();migrate();authMode="login";S.view="chats";S.active=null;renderApp();toast("Профиль создан. Добро пожаловать в NEXT CHAT!")},
  credentials(){const u=me();modal(`<h3>Логин и пароль</h3><p class="mut sm">Задайте данные для следующего входа. Текущий аккаунт, профиль и переписки сохранятся.</p><label class="mut sm">Логин</label><input id="credLogin" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(u.login||"")}" placeholder="Логин (латиница, цифры, _)"><label class="mut sm">Новый пароль</label><input id="credPw" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="Не менее 6 символов"><div id="credErr" class="err"></div><button class="pri" data-a="saveCredentials">Сохранить</button><button data-a="closem">Отмена</button>`)},
  async saveCredentials(){const login=String($("#credLogin")?.value||"").trim().toLowerCase(),pw=String($("#credPw")?.value||"");const err=$("#credErr");if(!/^[a-z0-9_]{3,24}$/.test(login)){if(err)err.textContent="Логин: 3–24 символа, только латиница, цифры и _";return}if(pw.length<6||pw.length>128){if(err)err.textContent="Пароль должен содержать от 6 до 128 символов.";return}const btn=document.querySelector('[data-a="saveCredentials"]');if(btn)btn.disabled=true;try{const result=await api("POST","/api/account/credentials",{login,pw});if(result.me){const i=D.users.findIndex(u=>u.id===D.me);if(i>=0)D.users[i]=result.me;else D.users.push(result.me);persist();closeM();renderMain();toast("Логин и пароль сохранены")}}catch(e){if(err)err.textContent=String(e);if(btn)btn.disabled=false}},
- nav(i){S.view=i;$("#app").dataset.m=["profile","settings"].includes(i)?"main":"list";$("#np").hidden=true;renderNav();renderList();renderMain()},
- open(i){S.reply=S.edit=null;S.find="";S.active=i;const c=chat(i);c.un[D.me]=0;save();S.view=S.view==="friends"?"chats":S.view;$("#app").dataset.m="main";renderNav();renderList();renderMain();renderSide()},
- back(){$("#app").dataset.m="list";if(["profile","settings"].includes(S.view))A.nav("chats")},
+ nav(i){const from=S.view;if(from===i)return;S.view=i;const target=["profile","settings"].includes(i)?"main":"list";$("#app").dataset.m=target;$("#np").hidden=true;renderNav();renderList();renderMain();renderSide();animatePanel(target,navDirection(from,i))},
+ open(i){S.reply=S.edit=null;S.find="";S.active=i;const c=chat(i);c.un[D.me]=0;save();S.view=S.view==="friends"?"chats":S.view;$("#app").dataset.m="main";renderNav();renderList();renderMain();renderSide();animatePanel("main","forward")},
+ back(){if(["profile","settings"].includes(S.view)){A.nav("chats");return}$("#app").dataset.m="list";animatePanel("list","back")},
  async dm(i){const c=await Server.dm(i);S.view="chats";A.open(c);closeM();$("#res").hidden=true},
  addf(i){const u=me();if(!u.friends.includes(i))u.friends.push(i);save();toast("✅ Добавлен в друзья");renderList();renderSide();doSearch()},
  delf(i){me().friends=me().friends.filter(x=>x!==i);save();renderList();renderSide()},
@@ -1304,7 +1373,7 @@ react(i){const[k,e]=i.split("|"),m=chat(S.active).msgs.find(x=>x.id===k);m.rx=m.
  newchat(){modal(`<h3>Создать и найти</h3><p class="mut sm">Выберите, что хотите открыть или создать.</p><div class="plus-menu"><button data-a="plusDm"><span>💬</span><b>Личный чат</b></button><button data-a="plusFriends"><span>🧑‍🤝‍🧑</span><b>Друзья</b></button><button data-a="plusGroup"><span>👥</span><b>Новая группа</b></button><button data-a="plusChannel"><span>📢</span><b>Новый канал</b></button><button data-a="plusSaved"><span>🔖</span><b>Избранное</b></button><button data-a="plusSearch"><span>🔎</span><b>Поиск по @username</b></button></div><button style="width:100%;margin-top:14px" data-a="closem">Закрыть</button>`)},
  plusDm(){A.plusSearch()},
  plusSearch(){modal(`<h3>Поиск пользователей</h3><p class="mut sm">Введите имя или username пользователя NEXT CHAT.</p><input id="plusQ" autocomplete="off" placeholder="Например, @username"><div class="plus-search-results" id="plusResults"><div class="empty">Начните вводить запрос</div></div><button style="width:100%;margin-top:12px" data-a="newchat">← Назад</button>`);setTimeout(()=>$("#plusQ")?.focus(),50)},
- async plusFriends(){closeM();S.view="friends";S.active=null;$("#app").dataset.m="list";renderNav();renderList();renderMain()},
+ async plusFriends(){const from=S.view;closeM();S.view="friends";S.active=null;$("#app").dataset.m="list";renderNav();renderList();renderMain();animatePanel("list",navDirection(from,"friends"))},
  plusGroup(){A.createDialog("grp")},plusChannel(){A.createDialog("ch")},
  createDialog(type){modal(`<h3>${type==="grp"?"Новая группа":"Новый канал"}</h3><div id="mb"></div><button style="width:100%;margin-top:12px" data-a="newchat">← Назад</button>`);A.mtab(type)},
  plusSaved(){const c=mine().find(x=>x.saved);if(!c)return toast("Избранное пока не найдено");closeM();S.view="chats";A.open(c.id)},
