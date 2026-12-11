@@ -49,6 +49,14 @@ STUN сам по себе не пробивает строгие мобильн�
 
 
 ## E. Авто-предложение обновления Android
-В `public/native-config.js` указана версия, вшиваемая в APK (`NEXT_APP_VERSION`). В `public/app-update.json` укажите новую версию в `android.latestVersion`, HTTPS-ссылку на APK/Google Play в `downloadUrl` и, при необходимости, минимальную обязательную версию в `minimumVersion`.
+В `public/native-config.js` указана версия, вшиваемая в APK (`NEXT_APP_VERSION`). В `public/app-update.json` укажите новую версию в `android.latestVersion`, прямую HTTPS-ссылку на APK в `downloadUrl` (без Google Play) и, при необходимости, минимальную обязательную версию в `minimumVersion`.
 
 Для каждого релиза увеличивайте `NEXT_APP_VERSION` в `public/native-config.js` и `version_code` в `scripts/configure_android_build.py`, затем собирайте APK и выкладывайте его по `downloadUrl`. Скрипт сам выставляет Android `versionName` из `NEXT_APP_VERSION`. У всех релизов должен оставаться один и тот же applicationId `com.nextchat.app` и один и тот же ключ подписи. Android не сможет установить обновление поверх старого APK с другой подписью. В Codemagic → Team settings → Code signing identities → Android keystores загрузите keystore с reference `nextchat_release_keystore`; именно этот ключ должен использоваться во всех следующих release-сборках. Запускайте workflow `nextchat_android_release`. Сохраните резервную копию keystore в надёжном месте — потеря ключа не позволит обновить уже установленные APK. `nextchat_android_apk` оставлен только для тестов.
+
+
+## F. Свайпы на мобильных устройствах
+В `public/index.html` добавлены два сенсорных жеста:
+- Свайп вправо от левого края экрана на открытом экране чата возвращает к списку с анимацией перехода.
+- Свайп сообщения вправо открывает ответ на это сообщение.
+
+Вертикальная прокрутка чата не перехватывается. Жесты и анимации учитывают переключатель «Анимации» в настройках и системную настройку уменьшения движения. Проверяйте на реальном Android/iPhone, а не только мышью в браузере.

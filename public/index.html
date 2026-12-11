@@ -192,6 +192,26 @@ header{flex:0 0 68px;min-width:0;align-items:center}
  .pg{padding:18px 14px}
 }
 @media(max-width:380px){header{gap:5px;padding:6px}.logo{font-size:18px}.hb{width:34px;height:34px;flex-basis:34px}.chip{width:34px;height:34px;flex-basis:34px}.cb .ic{width:34px;height:34px;flex-basis:34px}.cb{gap:4px}}
+
+/* ---- Мобильные свайпы: переход назад и быстрый ответ на сообщение ---- */
+@media(max-width:820px) and (prefers-reduced-motion:no-preference){
+ @keyframes next-view-in{from{opacity:.72;transform:translate3d(22px,0,0) scale(.992)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+ @keyframes next-list-in{from{opacity:.72;transform:translate3d(-18px,0,0) scale(.992)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+ @keyframes next-view-out{to{opacity:.7;transform:translate3d(100%,0,0) scale(.985)}}
+ @keyframes next-reply-hit{0%{transform:translate3d(0,0,0)}45%{transform:translate3d(12px,0,0)}100%{transform:translate3d(0,0,0)}}
+ #app[data-m=main] #main{animation:next-view-in .26s cubic-bezier(.2,.8,.2,1) both;transform-origin:left center;will-change:transform,opacity}
+ #app[data-m=list] #list{animation:next-list-in .24s cubic-bezier(.2,.8,.2,1) both;will-change:transform,opacity}
+ #main.swipe-tracking{animation:none!important;transition:none!important;transform:translate3d(var(--next-swipe-x,0px),0,0);opacity:var(--next-swipe-opacity,1);box-shadow:-10px 0 26px rgba(0,229,255,.16)}
+ #main.swipe-return{animation:none!important;transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .24s ease!important;transform:translate3d(0,0,0);opacity:1}
+ #app[data-m=main] #main.swipe-commit{animation:next-view-out .19s cubic-bezier(.4,0,1,1) forwards!important}
+ #msgs{touch-action:pan-y}
+ #msgs .m{position:relative;touch-action:pan-y;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+ #msgs .m.swipe-replying{transition:none!important;transform:translate3d(var(--next-message-x,0px),0,0);padding-right:34px;border-color:var(--acc2)}
+ #msgs .m.swipe-replying:after{content:"↩";position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:19px;color:var(--acc2);text-shadow:0 0 10px var(--acc2);pointer-events:none}
+ #msgs .m.swipe-return{transition:transform .22s cubic-bezier(.2,.8,.2,1)!important;transform:translate3d(0,0,0)}
+ #msgs .m.swipe-reply-hit{animation:next-reply-hit .22s cubic-bezier(.2,.8,.2,1)}
+}
+
 </style>
 </head>
 <body>
@@ -461,6 +481,72 @@ document.addEventListener("pointerdown",e=>{
 });
 document.addEventListener("pointerup",clearHold);
 document.addEventListener("pointercancel",clearHold);
+
+/* ---- Сенсорные жесты мобильной версии ----
+   Свайп от левого края — назад; свайп сообщения вправо — ответить. */
+let mobileSwipe=null;
+const mobileSwipeEnabled=()=>window.matchMedia&&window.matchMedia("(max-width: 820px)").matches&&!document.documentElement.classList.contains("na")&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function clearSwipeStyles(el){if(!el)return;el.classList.remove("swipe-tracking","swipe-return","swipe-commit","swipe-replying","swipe-reply-hit");el.style.removeProperty("--next-swipe-x");el.style.removeProperty("--next-swipe-opacity");el.style.removeProperty("--next-message-x");}
+document.addEventListener("pointerdown",e=>{
+ if((e.pointerType!=="touch"&&e.pointerType!=="pen")||!mobileSwipeEnabled()||$("#app").hidden)return;
+ const bubble=e.target.closest("#msgs .m[data-mid]");
+ if(bubble&&!e.target.closest("a,button,audio,input,video")){
+  mobileSwipe={kind:"message",id:bubble.dataset.mid,el:bubble,pointerId:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,active:false};
+  return;
+ }
+ if($("#app").dataset.m==="main"&&e.clientX<=24&&!e.target.closest("input,textarea,button,a,[contenteditable=true],.menu")){
+  mobileSwipe={kind:"back",el:$("#main"),pointerId:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,active:false};
+ }
+},{passive:true});
+document.addEventListener("pointermove",e=>{
+ const g=mobileSwipe;if(!g||g.pointerId!==e.pointerId)return;
+ g.dx=e.clientX-g.x;g.dy=e.clientY-g.y;
+ if(!g.active){
+  if(Math.abs(g.dx)>12||Math.abs(g.dy)>12)clearHold();
+  if(Math.abs(g.dy)>20&&Math.abs(g.dy)>Math.abs(g.dx)*1.15){mobileSwipe=null;return}
+  if(g.dx<7||Math.abs(g.dx)<Math.abs(g.dy)*1.2)return;
+  if(g.kind==="back"&&g.dx<0){mobileSwipe=null;return}
+  g.active=true;
+  if(g.kind==="back")g.el.classList.add("swipe-tracking");
+  else g.el.classList.add("swipe-replying");
+ }
+ if(g.dx<0){if(g.kind==="message")g.dx=0;else return}
+ if(g.kind==="back"){
+  const dx=Math.min(g.dx,Math.max(120,window.innerWidth*.72));
+  g.el.style.setProperty("--next-swipe-x",dx+"px");
+  g.el.style.setProperty("--next-swipe-opacity",String(1-Math.min(.16,dx/900)));
+ }else{
+  const dx=Math.min(g.dx,88);g.el.style.setProperty("--next-message-x",dx+"px");
+ }
+ if(e.cancelable)e.preventDefault();
+},{passive:false});
+function finishMobileSwipe(e,cancelled=false){
+ const g=mobileSwipe;if(!g||g.pointerId!==e.pointerId)return;mobileSwipe=null;
+ if(!g.active)return;
+ const distance=Math.max(0,g.dx),valid=!cancelled&&Math.abs(g.dy)<54;
+ if(g.kind==="back"){
+  const threshold=Math.max(86,window.innerWidth*.22);
+  if(valid&&distance>=threshold){
+   g.el.classList.remove("swipe-tracking");g.el.classList.add("swipe-commit");
+   setTimeout(()=>{clearSwipeStyles(g.el);A.back()},195);
+  }else{
+   g.el.classList.remove("swipe-tracking");g.el.classList.add("swipe-return");
+   setTimeout(()=>clearSwipeStyles(g.el),260);
+  }
+  return;
+ }
+ const mid=g.id,el=g.el;
+ if(valid&&distance>=62&&chat(S.active)?.msgs.some(m=>m.id===mid)){
+  clearSwipeStyles(el);el.classList.add("swipe-reply-hit");
+  setTimeout(()=>{el.classList.remove("swipe-reply-hit");if(chat(S.active)?.msgs.some(m=>m.id===mid))A.reply(mid)},150);
+ }else{
+  el.classList.remove("swipe-replying");el.classList.add("swipe-return");el.style.removeProperty("--next-message-x");
+  setTimeout(()=>clearSwipeStyles(el),250);
+ }
+}
+document.addEventListener("pointerup",e=>finishMobileSwipe(e,false));
+document.addEventListener("pointercancel",e=>finishMobileSwipe(e,true));
+
 document.addEventListener("contextmenu",e=>{
  const m=e.target.closest("#msgs .m[data-mid]");
  if(!m)return;
