@@ -20,6 +20,7 @@ workflows:
       - name: Add microphone permission text
         script: |
           /usr/libexec/PlistBuddy -c 'Set :NSMicrophoneUsageDescription NEXT CHAT uses the microphone for calls and voice messages.' ios/App/App/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c 'Add :NSMicrophoneUsageDescription string NEXT CHAT uses the microphone for calls and voice messages.' ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c 'Set :NSCameraUsageDescription NEXT CHAT uses the camera to scan a one-time QR login code.' ios/App/App/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c 'Add :NSCameraUsageDescription string NEXT CHAT uses the camera to scan a one-time QR login code.' ios/App/App/Info.plist
       - name: Build unsigned IPA
         script: bash scripts/build_ios_unsigned_ipa.sh
     artifacts:
@@ -49,6 +50,7 @@ workflows:
       - name: Add microphone permission text
         script: |
           /usr/libexec/PlistBuddy -c 'Set :NSMicrophoneUsageDescription NEXT CHAT uses the microphone for calls and voice messages.' ios/App/App/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c 'Add :NSMicrophoneUsageDescription string NEXT CHAT uses the microphone for calls and voice messages.' ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c 'Set :NSCameraUsageDescription NEXT CHAT uses the camera to scan a one-time QR login code.' ios/App/App/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c 'Add :NSCameraUsageDescription string NEXT CHAT uses the camera to scan a one-time QR login code.' ios/App/App/Info.plist
       - name: Apply Ad Hoc signing profile
         script: xcode-project use-profiles
       - name: Build signed IPA
@@ -76,7 +78,7 @@ workflows:
         script: npx cap sync android
       - name: Add microphone permissions
         script: |
-          perl -pi -e 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application|' android/app/src/main/AndroidManifest.xml
+          perl -pi -e 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <application|' android/app/src/main/AndroidManifest.xml
       - name: Set Android version
         script: python3 scripts/configure_android_build.py
       - name: Build debug APK
@@ -107,7 +109,7 @@ workflows:
         script: npx cap sync android
       - name: Add microphone permissions
         script: |
-          perl -pi -e 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application|' android/app/src/main/AndroidManifest.xml
+          perl -pi -e 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <application|' android/app/src/main/AndroidManifest.xml
       - name: Configure stable release signing and version
         script: python3 scripts/configure_android_build.py --release
       - name: Build signed release APK

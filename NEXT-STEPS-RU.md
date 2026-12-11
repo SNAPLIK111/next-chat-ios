@@ -1,12 +1,26 @@
-# Следующие шаги — NEXT CHAT 1.0.8
+# NEXT CHAT — следующие шаги
 
-1. Распакуйте `NEXT-CHAT-1.0.8-animations-design-patch.zip` поверх своей рабочей папки проекта с заменой файлов.
-2. Выполните команды Git из PowerShell.
-3. После деплоя Render со статусом `Live` откройте сайт заново и проверьте его на компьютере и телефоне.
-4. Когда убедитесь, что всё работает, создайте новую сборку IPA/APK отдельно. ZIP с исходным кодом сам по себе не является IPA или APK.
+## Установка обновления 1.0.9
+
+Распакуйте архив патча поверх корневой папки репозитория `next-chat-ios` с заменой файлов. Затем выполните:
 
 ```powershell
-git add public/index.html package.json package-lock.json DESIGN-UPDATE-RU.md UPDATE-1.0.8-RU.md NEXT-STEPS-RU.md
-git commit -m "Redesign NEXT CHAT Telegram-inspired interface"
+git add public/index.html server/index.js codemagic.yaml package.json package-lock.json UPDATE-1.0.9-RU.md NEXT-STEPS-RU.md
+git commit -m "Add presence privacy sessions and QR login"
 git push origin main
 ```
+
+Дождитесь статуса `Live` в Render. База `/var/data/nextchat.db` не удаляется и не заменяется.
+
+## Проверка двух устройств
+
+1. Войдите в один аккаунт на телефоне и в другой аккаунт на компьютере.
+2. Проверьте, что при открытом приложении на телефоне контакт видит «в сети».
+3. Уберите NEXT CHAT в фон или закройте его; контакт должен увидеть время последнего посещения.
+4. В телефоне откройте «Настройки → Конфиденциальность» и смените режим «Все / Мои контакты / Никто».
+5. На компьютере откройте экран входа → QR-код. На авторизованном телефоне откройте «Настройки → Безопасность → Сканировать QR».
+6. В «Устройствах» проверьте новый сеанс ПК и завершите его для проверки отзыва доступа.
+
+## Новая IPA/APK
+
+Запустите соответствующий workflow Codemagic после push. Новая сборка содержит разрешение камеры для QR-сканирования. Для iOS используйте workflow `nextchat_ios_unsigned`, если подписываете IPA самостоятельно на Windows; `nextchat_ios_adhoc` требует настроенных сертификата и provisioning profile.

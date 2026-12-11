@@ -1,6 +1,6 @@
 {
   "name": "next-chat",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "NEXT CHAT — мессенджер (сервер + веб-клиент)",
   "main": "server/index.js",
   "scripts": {

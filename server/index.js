@@ -37,7 +37,10 @@ db.pragma("journal_mode = WAL");
 db.pragma("synchronous = FULL");
 db.pragma("busy_timeout = 5000");
 db.exec(`
-CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, login TEXT UNIQUE, pw TEXT, name TEXT, status TEXT DEFAULT '', about TEXT DEFAULT '', avatar TEXT DEFAULT '', friends TEXT DEFAULT '[]');
+CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, login TEXT UNIQUE, pw TEXT, name TEXT, status TEXT DEFAULT '', about TEXT DEFAULT '', avatar TEXT DEFAULT '', friends TEXT DEFAULT '[]', last_seen INTEGER DEFAULT 0, privacy_last_seen TEXT DEFAULT 'everyone');
+CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, user TEXT NOT NULL, created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL, device TEXT NOT NULL DEFAULT 'Устройство', user_agent TEXT DEFAULT '');
+CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions(user);
+CREATE TABLE IF NOT EXISTS qr_logins(id TEXT PRIMARY KEY, secret_hash TEXT NOT NULL, expires INTEGER NOT NULL, approved_user TEXT, consumed INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, meta TEXT);
 CREATE TABLE IF NOT EXISTS members(chat TEXT, user TEXT, PRIMARY KEY(chat,user));
 CREATE INDEX IF NOT EXISTS ix_mem_user ON members(user);
@@ -52,6 +55,8 @@ CREATE INDEX IF NOT EXISTS ix_msgs ON msgs(chat,t);`);
   if (!cols.has("phone_verified_at")) db.exec("ALTER TABLE users ADD COLUMN phone_verified_at INTEGER");
   if (!cols.has("email")) db.exec("ALTER TABLE users ADD COLUMN email TEXT");
   if (!cols.has("email_verified_at")) db.exec("ALTER TABLE users ADD COLUMN email_verified_at INTEGER");
+  if (!cols.has("last_seen")) db.exec("ALTER TABLE users ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0");
+  if (!cols.has("privacy_last_seen")) db.exec("ALTER TABLE users ADD COLUMN privacy_last_seen TEXT NOT NULL DEFAULT 'everyone'");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone_unique ON users(phone) WHERE phone IS NOT NULL AND phone <> ''");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email_unique ON users(email) WHERE email IS NOT NULL AND email <> ''");
   db.exec("CREATE TABLE IF NOT EXISTS email_auth_codes(email TEXT PRIMARY KEY, digest TEXT NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0)");
@@ -83,20 +88,56 @@ CREATE INDEX IF NOT EXISTS ix_msgs ON msgs(chat,t);`);
 
 const S = (v, n) => String(v == null ? "" : v).slice(0, n);
 const getU = id => db.prepare("SELECT * FROM users WHERE id=?").get(id);
-const pub = u => ({ id: u.id, login: u.login, name: u.name, status: u.status, about: u.about, avatar: u.avatar });
-// Контактные данные показываем только владельцу собственного аккаунта.
-const selfU = u => ({ ...pub(u), phone: u.phone || "", email: u.email || "", friends: JSON.parse(u.friends || "[]") });
+// WebSocket connections are tracked per account; presence is true only while a
+// connected client is visible in the foreground.
+const clients = new Map();
+const onlineState = new Map();
+const isOnline = uid => { const set = clients.get(uid); return !!(set && [...set].some(w => w.vis && w.readyState === 1)); };
+const canSeePresence = (u, viewer) => {
+  if (!viewer || viewer === u.id) return true;
+  const rule = ["everyone", "contacts", "nobody"].includes(u.privacy_last_seen) ? u.privacy_last_seen : "everyone";
+  if (rule === "everyone") return true;
+  if (rule === "nobody") return false;
+  try { return JSON.parse(u.friends || "[]").includes(viewer); } catch (_) { return false; }
+};
+const pub = (u, viewer = null) => {
+  const allowed = canSeePresence(u, viewer), online = isOnline(u.id);
+  return { id: u.id, login: u.login, name: u.name, status: u.status, about: u.about, avatar: u.avatar,
+    online: allowed ? online : null, lastSeen: allowed ? (online ? null : Number(u.last_seen || 0)) : null,
+    presenceHidden: !allowed };
+};
+// Контактные данные и параметры приватности показываем только владельцу аккаунта.
+const selfU = u => ({ ...pub(u, u.id), phone: u.phone || "", email: u.email || "", friends: JSON.parse(u.friends || "[]"), privacyLastSeen: u.privacy_last_seen || "everyone" });
 
-// ---- пароли и токены (без внешних библиотек) ----
+// ---- пароли, device sessions и токены ----
 const hash = p => { const s = crypto.randomBytes(16).toString("hex"); return s + ":" + crypto.scryptSync(p, s, 32).toString("hex"); };
 const check = (p, h) => { const [s, k] = h.split(":"), a = Buffer.from(k, "hex"), b = crypto.scryptSync(p, s, 32); return a.length === b.length && crypto.timingSafeEqual(a, b); };
-const sign = u => { const p = Buffer.from(JSON.stringify({ u, e: Date.now() + 30 * 864e5 })).toString("base64url"); return p + "." + crypto.createHmac("sha256", SECRET).update(p).digest("base64url"); };
+function deviceLabel(req) {
+  const ua = S(req && req.headers && req.headers["user-agent"], 500);
+  if (/iPhone/i.test(ua)) return "iPhone";
+  if (/iPad/i.test(ua)) return "iPad";
+  if (/Android/i.test(ua)) return "Android";
+  if (/Windows/i.test(ua)) return "Windows · ПК";
+  if (/Macintosh|Mac OS/i.test(ua)) return "Mac · ПК";
+  if (/Linux/i.test(ua)) return "Linux · ПК";
+  return "Устройство";
+}
+const tokenData = t => { try { return JSON.parse(Buffer.from(String(t).split(".")[0], "base64url").toString("utf8")); } catch (_) { return null; } };
+const sessionIdFromToken = t => (tokenData(t) || {}).s || null;
+const sign = (u, req) => {
+  const sid = crypto.randomBytes(18).toString("hex"), now = Date.now(), ua = S(req && req.headers && req.headers["user-agent"], 500);
+  db.prepare("INSERT INTO sessions(id,user,created_at,last_seen,device,user_agent) VALUES(?,?,?,?,?,?)").run(sid, u, now, now, deviceLabel(req), ua);
+  const p = Buffer.from(JSON.stringify({ u, s: sid, e: now + 30 * 864e5 })).toString("base64url");
+  return p + "." + crypto.createHmac("sha256", SECRET).update(p).digest("base64url");
+};
 const verify = t => {
   try {
-    const [p, s] = String(t).split("."), x = crypto.createHmac("sha256", SECRET).update(p).digest("base64url");
-    if (s.length !== x.length || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(x))) return null;
+    const [p, sig] = String(t).split("."), x = crypto.createHmac("sha256", SECRET).update(p).digest("base64url");
+    if (sig.length !== x.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(x))) return null;
     const o = JSON.parse(Buffer.from(p, "base64url"));
-    return o.e > Date.now() && getU(o.u) ? o.u : null;
+    if (!(o.e > Date.now() && getU(o.u))) return null;
+    if (o.s && !db.prepare("SELECT 1 FROM sessions WHERE id=? AND user=?").get(o.s, o.u)) return null;
+    return o.u;
   } catch (e) { return null; }
 };
 const fails = new Map(); setInterval(() => fails.clear(), 15 * 60 * 1000);
@@ -258,7 +299,6 @@ function verifyEmailRegistration(token) {
 setInterval(() => { db.prepare("DELETE FROM email_auth_codes WHERE expires<=?").run(Date.now()); }, 5 * 60 * 1000);
 
 // ---- WebSocket-клиенты ----
-const clients = new Map();
 
 // ---- Web Push: уведомления, когда приложение закрыто (iPhone «На экран Домой», Android, ПК) ----
 db.exec(`CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY, user TEXT, json TEXT);
@@ -303,8 +343,9 @@ app.use((req, res, next) => {
   if (origin && nativeOrigins.has(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Filename, X-Client");
+    res.setHeader("Access-Control-Expose-Headers", "X-Next-Session");
     res.setHeader("Access-Control-Max-Age", "86400");
   }
   if (req.method === "OPTIONS") return res.sendStatus(204);
@@ -313,9 +354,15 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: "2mb" }));
 const auth = (req, res, next) => {
-  const uid = verify((req.headers.authorization || "").replace("Bearer ", ""));
+  const token = (req.headers.authorization || "").replace("Bearer ", ""), uid = verify(token);
   if (!uid) return res.status(401).json({ error: "Требуется вход" });
-  req.uid = uid; next();
+  req.uid = uid; req.sid = sessionIdFromToken(token);
+  if (req.sid) db.prepare("UPDATE sessions SET last_seen=? WHERE id=? AND user=?").run(Date.now(), req.sid, uid);
+  else {
+    // Upgrade previously issued 1.0.8 and older tokens without forcing the user to log out.
+    const refreshed = sign(uid, req); req.sid = sessionIdFromToken(refreshed); res.setHeader("X-Next-Session", refreshed);
+  }
+  next();
 };
 const fullChat = id => {
   const r = db.prepare("SELECT meta FROM chats WHERE id=?").get(id); if (!r) return null;
@@ -336,6 +383,71 @@ app.get("/api/app-update", (req, res) => {
   res.sendFile(path.join(__dirname, "..", "public", "app-update.json"));
 });
 app.get("/healthz", (q, r) => r.send("ok"));
+
+// Параметры видимости времени последнего посещения.
+app.post("/api/account/privacy", auth, (req, res) => {
+  const choice = S(req.body && req.body.lastSeen, 20);
+  if (!["everyone", "contacts", "nobody"].includes(choice)) return res.status(400).json({ error: "Неизвестный параметр приватности" });
+  db.prepare("UPDATE users SET privacy_last_seen=? WHERE id=?").run(choice, req.uid);
+  const own = selfU(getU(req.uid));
+  for (const viewer of clients.keys()) emit(viewer, { t: "user", user: viewer === req.uid ? own : pub(getU(req.uid), viewer) });
+  res.json({ me: own });
+});
+
+// Активные устройства. Новые сессии можно отозвать отдельно, не меняя пароль.
+app.get("/api/sessions", auth, (req, res) => {
+  const rows = db.prepare("SELECT id,device,created_at,last_seen FROM sessions WHERE user=? ORDER BY last_seen DESC").all(req.uid);
+  res.json({ sessions: rows.map(x => ({ ...x, current: x.id === req.sid })) });
+});
+app.delete("/api/sessions/current", auth, (req, res) => {
+  if (req.sid) db.prepare("DELETE FROM sessions WHERE id=? AND user=?").run(req.sid, req.uid);
+  const set = clients.get(req.uid); if (set) for (const w of [...set]) if (w.sid === req.sid) w.close(4001, "Signed out");
+  res.json({ ok: true });
+});
+app.delete("/api/sessions/:id", auth, (req, res) => {
+  const sid = S(req.params.id, 80);
+  if (!sid || sid === req.sid) return res.status(400).json({ error: "Текущую сессию удалите кнопкой выхода" });
+  const deleted = db.prepare("DELETE FROM sessions WHERE id=? AND user=?").run(sid, req.uid).changes;
+  if (!deleted) return res.status(404).json({ error: "Устройство не найдено" });
+  const set = clients.get(req.uid); if (set) for (const w of [...set]) if (w.sid === sid) w.close(4001, "Session revoked");
+  res.json({ ok: true });
+});
+
+// Одноразовое подтверждение входа на компьютере через уже авторизованный телефон.
+const qrHash = secret => crypto.createHash("sha256").update(String(secret)).digest("hex");
+app.post("/api/auth/qr/start", (req, res) => {
+  if (limited("qr-start-ip:" + req.ip, 10, 10 * 60 * 1000)) return res.status(429).json({ error: "Слишком много QR-запросов. Попробуйте позже." });
+  const id = crypto.randomBytes(9).toString("hex"), secret = crypto.randomBytes(32).toString("base64url"), expires = Date.now() + 120000;
+  db.prepare("INSERT INTO qr_logins(id,secret_hash,expires,approved_user,consumed) VALUES(?,?,?,NULL,0)").run(id, qrHash(secret), expires);
+  res.set("Cache-Control", "no-store").json({ id, secret, expires });
+});
+app.post("/api/auth/qr/approve", auth, (req, res) => {
+  if (limited("qr-approve-user:" + req.uid, 20, 10 * 60 * 1000)) return res.status(429).json({ error: "Слишком много попыток подтверждения QR. Попробуйте позже." });
+  const id = S(req.body && req.body.id, 40), secret = S(req.body && req.body.secret, 100);
+  const row = db.prepare("SELECT * FROM qr_logins WHERE id=?").get(id);
+  if (!row || row.expires <= Date.now() || row.consumed || row.secret_hash !== qrHash(secret)) return res.status(400).json({ error: "QR-код недействителен или истёк. Создайте новый на компьютере." });
+  const approved = db.prepare("UPDATE qr_logins SET approved_user=? WHERE id=? AND consumed=0 AND approved_user IS NULL AND expires>?").run(req.uid, id, Date.now());
+  if (!approved.changes) return res.status(409).json({ error: "Этот QR-код уже подтверждён на другом устройстве" });
+  res.json({ ok: true });
+});
+app.get("/api/auth/qr/status", (req, res) => {
+  if (limited("qr-status-ip:" + req.ip, 180, 3 * 60 * 1000)) return res.status(429).json({ error: "Слишком частая проверка QR-кода" });
+  const id = S(req.query.id, 40), secret = S(req.query.secret, 100), row = db.prepare("SELECT * FROM qr_logins WHERE id=?").get(id);
+  res.set("Cache-Control", "no-store");
+  if (!row || row.secret_hash !== qrHash(secret) || row.consumed || row.expires <= Date.now()) return res.status(410).json({ error: "QR-код истёк" });
+  if (!row.approved_user) return res.json({ status: "pending" });
+  const user = getU(row.approved_user);
+  if (!user) return res.status(410).json({ error: "Аккаунт не найден" });
+  const used = db.prepare("UPDATE qr_logins SET consumed=1 WHERE id=? AND consumed=0 AND approved_user=? AND expires>?").run(id, row.approved_user, Date.now());
+  if (!used.changes) return res.status(410).json({ error: "QR-код уже использован" });
+  res.json({ status: "approved", token: sign(user.id, req), me: selfU(user) });
+});
+app.delete("/api/auth/qr/:id", (req, res) => {
+  const id = S(req.params.id, 40), secret = S(req.query.secret, 100);
+  db.prepare("DELETE FROM qr_logins WHERE id=? AND secret_hash=? AND consumed=0").run(id, qrHash(secret));
+  res.json({ ok: true });
+});
+
 // ICE configuration for WebRTC. Configure TURN_URL, TURN_USERNAME and TURN_CREDENTIAL
 // in the hosting environment to support restrictive mobile/carrier NATs.
 app.get("/api/ice-config", (q, r) => {
@@ -366,7 +478,7 @@ app.post("/api/auth/phone/check", async (req, res) => {
     const phone = normalizePhone(req.body && req.body.phone), code = S(req.body && req.body.code, 10).trim();
     if (!await checkPhoneCode(phone, code, req.ip)) return res.status(400).json({ error: "Неверный код. Проверьте SMS и попробуйте ещё раз." });
     const existing = db.prepare("SELECT * FROM users WHERE phone=?").get(phone);
-    if (existing) return res.json({ token: sign(existing.id), me: selfU(existing) });
+    if (existing) return res.json({ token: sign(existing.id, req), me: selfU(existing) });
     res.json({ needsName: true, registrationToken: signPhoneRegistration(phone) });
   } catch (e) {
     if (e.twilioCode) console.warn("Twilio Verify check error", e.twilioCode);
@@ -380,7 +492,7 @@ app.post("/api/auth/phone/register", (req, res) => {
   if (!phone) return res.status(400).json({ error: "Сессия подтверждения истекла. Запросите новый SMS-код." });
   if (name.length < 2) return res.status(400).json({ error: "Введите имя (не менее 2 символов)." });
   const existing = db.prepare("SELECT * FROM users WHERE phone=?").get(phone);
-  if (existing) return res.json({ token: sign(existing.id), me: selfU(existing) });
+  if (existing) return res.json({ token: sign(existing.id, req), me: selfU(existing) });
   const id = "u" + crypto.randomBytes(6).toString("hex");
   const login = "phone_" + crypto.randomBytes(8).toString("hex");
   const randomPassword = crypto.randomBytes(32).toString("hex");
@@ -392,7 +504,7 @@ app.post("/api/auth/phone/register", (req, res) => {
     throw e;
   }
   const created = getU(id);
-  res.json({ token: sign(id), me: selfU(created) });
+  res.json({ token: sign(id, req), me: selfU(created) });
 });
 
 // Перенос старого аккаунта без потери профиля и истории: доступен только из активной старой сессии.
@@ -426,7 +538,7 @@ app.post("/api/auth/email/check", (req, res) => {
     const email = normalizeEmail(req.body && req.body.email), code = S(req.body && req.body.code, 10).trim();
     if (!checkEmailCode(email, code, req.ip)) return res.status(400).json({ error: "Неверный код. Проверьте письмо и попробуйте ещё раз." });
     const existing = db.prepare("SELECT * FROM users WHERE email=?").get(email);
-    if (existing) return res.json({ token: sign(existing.id), me: selfU(existing) });
+    if (existing) return res.json({ token: sign(existing.id, req), me: selfU(existing) });
     res.json({ needsName: true, registrationToken: signEmailRegistration(email) });
   } catch (e) {
     res.status(e.status || 400).json({ error: e.message || "Не удалось проверить код" });
@@ -439,7 +551,7 @@ app.post("/api/auth/email/register", (req, res) => {
   if (!email) return res.status(400).json({ error: "Сессия подтверждения истекла. Запросите новый код из письма." });
   if (name.length < 2) return res.status(400).json({ error: "Введите имя (не менее 2 символов)." });
   const existing = db.prepare("SELECT * FROM users WHERE email=?").get(email);
-  if (existing) return res.json({ token: sign(existing.id), me: selfU(existing) });
+  if (existing) return res.json({ token: sign(existing.id, req), me: selfU(existing) });
   const id = "u" + crypto.randomBytes(6).toString("hex");
   const login = "email_" + crypto.randomBytes(8).toString("hex");
   const randomPassword = crypto.randomBytes(32).toString("hex");
@@ -450,7 +562,7 @@ app.post("/api/auth/email/register", (req, res) => {
     if (String(e.message).includes("UNIQUE")) return res.status(409).json({ error: "Этот адрес уже связан с аккаунтом. Войдите по коду из письма." });
     throw e;
   }
-  res.json({ token: sign(id), me: selfU(getU(id)) });
+  res.json({ token: sign(id, req), me: selfU(getU(id)) });
 });
 
 // Связывание email с уже активным аккаунтом сохраняет прежний user.id, профиль и историю чатов.
@@ -474,7 +586,7 @@ app.post("/api/register", (req, res) => {
   if (db.prepare("SELECT 1 FROM users WHERE login=?").get(login)) return res.status(400).json({ error: "Этот логин уже занят" });
   const id = "u" + crypto.randomBytes(6).toString("hex");
   db.prepare("INSERT INTO users(id,login,pw,name,status,about) VALUES(?,?,?,?,?,?)").run(id, login, hash(pw), name, "В сети", "Я в NEXT CHAT");
-  res.json({ token: sign(id), me: selfU(getU(id)) });
+  res.json({ token: sign(id, req), me: selfU(getU(id)) });
 });
 
 app.post("/api/login", (req, res) => {
@@ -482,7 +594,7 @@ app.post("/api/login", (req, res) => {
   if ((fails.get(ip) || 0) >= 10) return res.status(429).json({ error: "Слишком много попыток, попробуйте позже" });
   const u = db.prepare("SELECT * FROM users WHERE login=?").get(S(b.login, 24).trim().toLowerCase());
   if (!u || !check(String(b.pw || ""), u.pw)) { fails.set(ip, (fails.get(ip) || 0) + 1); return res.status(400).json({ error: "Неверный логин или пароль" }); }
-  res.json({ token: sign(u.id), me: selfU(u) });
+  res.json({ token: sign(u.id, req), me: selfU(u) });
 });
 
 // Пользователь с действующей сессией может задать классические учётные данные.
@@ -505,7 +617,7 @@ app.post("/api/account/credentials", auth, (req, res) => {
 
 app.get("/api/users", auth, (req, res) => {
   const q = "%" + S(req.query.q, 40).trim().toLowerCase() + "%";
-  res.json(db.prepare("SELECT * FROM users WHERE id!=? AND (lower(login) LIKE ? OR lower(name) LIKE ?) LIMIT 20").all(req.uid, q, q).map(pub));
+  res.json(db.prepare("SELECT * FROM users WHERE id!=? AND (lower(login) LIKE ? OR lower(name) LIKE ?) LIMIT 20").all(req.uid, q, q).map(x => pub(x, req.uid)));
 });
 
 app.get("/api/sync", auth, (req, res) => {
@@ -514,7 +626,7 @@ app.get("/api/sync", auth, (req, res) => {
     const c = fullChat(chat); if (!c) continue;
     chats.push(c); c.meta.members.forEach(m => ids.add(m));
   }
-  res.json({ users: [...ids].map(getU).filter(Boolean).map(x => x.id === uid ? selfU(x) : pub(x)), chats });
+  res.json({ users: [...ids].map(getU).filter(Boolean).map(x => x.id === uid ? selfU(x) : pub(x, uid)), chats });
 });
 
 app.post("/api/sync", auth, (req, res) => {
@@ -590,7 +702,7 @@ app.post("/api/sync", auth, (req, res) => {
     const from = (getU(m.from) || {}).name || "NEXT CHAT";
     notify(t, { title: meta.type === "group" ? S(meta.name, 40) : from, body: (meta.type === "group" ? from + ": " : "") + preview(m), tag: "chat-" + meta.id, url: "/" });
   }
-  if (prof) for (const t of clients.keys()) emit(t, { t: "user", user: prof }, t === uid ? cli : undefined);
+  if (prof) for (const t of clients.keys()) emit(t, { t: "user", user: t === uid ? selfU(getU(uid)) : pub(getU(uid), t) }, t === uid ? cli : undefined);
   res.json({ ok: true, times });
 });
 
@@ -611,20 +723,31 @@ app.use("/uploads", (req, res, next) => {
 app.use(express.static(path.join(__dirname, "..", "public")));
 
 // ---- WebSocket: события чатов и сигналинг звонков (WebRTC) ----
+function publishPresence(uid) {
+  const online = isOnline(uid), previous = onlineState.get(uid);
+  if (previous === online) return;
+  onlineState.set(uid, online);
+  if (!online) db.prepare("UPDATE users SET last_seen=? WHERE id=?").run(Date.now(), uid);
+  const u = getU(uid); if (!u) return;
+  for (const viewer of clients.keys()) {
+    emit(viewer, { t: "presence", user: viewer === uid ? selfU(u) : pub(u, viewer) });
+  }
+}
+
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 256 * 1024 });
 wss.on("connection", (w, req) => {
   const q = new URL(req.url, "http://x").searchParams, uid = verify(q.get("token"));
   if (!uid) return w.close(4001);
-  w.cid = q.get("c") || ""; w.alive = true;
+  w.cid = q.get("c") || ""; w.sid = sessionIdFromToken(q.get("token")); w.alive = true;
   (clients.get(uid) || clients.set(uid, new Set()).get(uid)).add(w);
-  w.on("pong", () => { w.alive = true; });
+  w.on("pong", () => { w.alive = true; if (w.sid) db.prepare("UPDATE sessions SET last_seen=? WHERE id=?").run(Date.now(), w.sid); });
   w.vis = false;
   const pc = pendingCalls.get(uid); // звонок, пришедший пока приложение было закрыто
   if (pc) { pendingCalls.delete(uid); if (pc.exp > Date.now()) for (const m of pc.msgs) w.send(JSON.stringify(m)); }
   w.on("message", d => {
     let m; try { m = JSON.parse(d); } catch (e) { return; }
-    if (m.t === "vis") { w.vis = !!m.v; return; }
+    if (m.t === "vis") { const before = isOnline(uid); w.vis = !!m.v; if (before !== isOnline(uid)) publishPresence(uid); return; }
     if (m.t !== "sig") return;
     const to = String(m.to), live = clients.get(to), out = { ...m, t: "sig", from: uid }, has = !!(live && live.size);
     if (m.k === "offer") {
@@ -642,8 +765,9 @@ wss.on("connection", (w, req) => {
     if (!has) { if (!mine) w.send(JSON.stringify({ t: "sig", from: to, k: "end" })); return; }
     emit(to, out);
   });
-  w.on("close", () => { const s = clients.get(uid); if (s) { s.delete(w); if (!s.size) clients.delete(uid); } });
+  w.on("close", () => { const s = clients.get(uid); if (s) { s.delete(w); if (!s.size) clients.delete(uid); } publishPresence(uid); });
 });
 setInterval(() => { for (const s of clients.values()) for (const w of s) { if (!w.alive) { w.terminate(); continue; } w.alive = false; w.ping(); } }, 30000);
+setInterval(() => { const now = Date.now(); db.prepare("DELETE FROM qr_logins WHERE expires<? OR consumed=1").run(now); db.prepare("DELETE FROM sessions WHERE last_seen<?").run(now - 30 * 864e5); }, 5 * 60 * 1000);
 
 server.listen(PORT, () => console.log("NEXT CHAT: http://localhost:" + PORT));
