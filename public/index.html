@@ -952,18 +952,77 @@ input:focus,textarea:focus{border-color:var(--tg-accent);box-shadow:0 0 0 2px co
 .plus-menu button span{font-size:22px;width:28px;text-align:center}
 .plus-menu button b{font-size:13px;font-weight:600}
 .plus-search-results{max-height:48vh;overflow:auto;margin-top:12px}
-#app:not([hidden])::before{content:"";position:fixed;z-index:80;pointer-events:none;top:0;left:0;right:0;height:18px;background:linear-gradient(180deg,rgba(8,15,28,.9),transparent);border-top:2px solid rgba(220,235,255,.22);background-image:radial-gradient(circle at 3% 9px,#f6d36b 0 3px,transparent 4px),radial-gradient(circle at 13% 9px,#ef6670 0 3px,transparent 4px),radial-gradient(circle at 23% 9px,#65d6a0 0 3px,transparent 4px),radial-gradient(circle at 33% 9px,#f6d36b 0 3px,transparent 4px),radial-gradient(circle at 43% 9px,#ef6670 0 3px,transparent 4px),radial-gradient(circle at 53% 9px,#65d6a0 0 3px,transparent 4px),radial-gradient(circle at 63% 9px,#f6d36b 0 3px,transparent 4px),radial-gradient(circle at 73% 9px,#ef6670 0 3px,transparent 4px),radial-gradient(circle at 83% 9px,#65d6a0 0 3px,transparent 4px),radial-gradient(circle at 93% 9px,#f6d36b 0 3px,transparent 4px);opacity:.88}
+
 #ov:has(.call-screen){inset:0!important;padding:0!important;align-items:stretch!important;justify-content:stretch!important;background:#050914!important;z-index:100!important}
 #ov:has(.call-screen)>.p{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:radial-gradient(ellipse at 50% 34%,#19345b 0%,#0b172b 42%,#050914 100%)!important;box-shadow:none!important;display:flex;}
 .call-screen{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;width:100%;height:100%;min-height:100dvh;padding:calc(30px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px));overflow:hidden;color:#f4f7fc;background:radial-gradient(ellipse at 50% 42%,rgba(50,91,143,.22),transparent 52%)}
 .call-screen:before{content:"";position:absolute;width:min(78vw,420px);aspect-ratio:1;border-radius:50%;top:23%;left:50%;transform:translateX(-50%);border:1px solid rgba(180,210,255,.07);box-shadow:0 0 0 28px rgba(180,210,255,.018),0 0 0 58px rgba(180,210,255,.012);pointer-events:none}
-.call-garland{position:absolute;top:0;left:0;right:0;height:26px;border-top:2px solid rgba(210,222,240,.3);display:flex;justify-content:space-around;align-items:flex-start;pointer-events:none}
-.call-garland i{width:7px;height:10px;border-radius:50% 50% 45% 45%;margin-top:4px;background:#f4d36c;box-shadow:0 0 10px currentColor;color:#f4d36c}
-.call-garland i:nth-child(3n){background:#e86e78;color:#e86e78}.call-garland i:nth-child(3n + 2){background:#68d6a0;color:#68d6a0}
 .call-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;color:#aabbd1;font-size:12px;letter-spacing:.08em}.call-brand{font-weight:800;color:#fff;font-size:14px}.call-brand b{color:#7dc5ff}.call-secure{font-size:11px;letter-spacing:0;color:#a8b8cb}
 .call-person{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;flex:1;min-height:0;width:100%;padding:24px 0}.call-person .av{width:clamp(116px,38vw,168px)!important;height:clamp(116px,38vw,168px)!important;border:3px solid rgba(207,226,255,.8);box-shadow:0 0 0 10px rgba(126,176,235,.08),0 18px 70px rgba(0,0,0,.35);font-size:48px!important}.call-person h1{font-size:clamp(27px,6vw,36px);line-height:1.15;margin:28px 0 10px;font-weight:650;letter-spacing:-.7px}.call-status{margin:0;color:#b5c5d9;font-size:15px;min-height:24px}.call-actions{position:relative;z-index:2;display:flex;align-items:flex-end;justify-content:center;gap:clamp(12px,4vw,24px);width:100%;max-width:520px;padding:12px 0 4px}.call-control{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:clamp(62px,17vw,78px);height:auto;min-height:0;padding:0;border:0;background:transparent!important;box-shadow:none!important;overflow:visible}.call-control:after{display:none}.call-control>span{display:flex;align-items:center;justify-content:center;width:clamp(58px,16vw,72px);height:clamp(58px,16vw,72px);border-radius:50%;background:#29384d;color:#fff;font-size:25px;box-shadow:0 8px 22px #0005;border:1px solid rgba(255,255,255,.08)}.call-control small{font-size:11px;color:#c1ccda;white-space:nowrap}.call-control.selected>span{background:#42658e}.call-control.end>span{background:#e34454;color:white;font-size:28px;transform:rotate(135deg);box-shadow:0 8px 26px #e3445455}.call-control.answer>span{background:#28ad70;color:white;font-size:28px}.call-control.unavailable{opacity:.55}.call-foot{position:relative;z-index:1;margin:18px 0 0;color:#74869d;font-size:11px;text-align:center}
 @media(max-width:420px){.call-screen{padding-left:18px;padding-right:18px}.call-actions{gap:7px}.call-control{width:68px}.call-control>span{width:58px;height:58px}.call-control small{font-size:10px}}
 @media(prefers-reduced-motion:no-preference){.call-person .av{animation:callGlow 3s ease-in-out infinite alternate}@keyframes callGlow{to{box-shadow:0 0 0 14px rgba(126,176,235,.035),0 18px 75px rgba(68,133,204,.18)}}}
+
+
+/* NEXT CHAT 1.0.6 — compact Telegram-like layout, without festive decoration */
+:root{--tg-accent:#3390ec;--acc:var(--tg-accent);--acc2:var(--tg-accent)}
+body::before,body::after{display:none!important;content:none!important}
+#app:not([hidden]){animation:nc-shell-in .22s ease-out both}
+@keyframes nc-shell-in{from{opacity:.82}to{opacity:1}}
+@keyframes nc-panel-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes nc-message-in{0%{opacity:0;transform:translateY(9px) scale(.985)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes nc-row-in{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+@keyframes nc-button-tap{0%{transform:scale(.94)}65%{transform:scale(1.025)}100%{transform:scale(1)}}
+@keyframes nc-dot-pulse{0%,100%{opacity:.55;transform:scale(.88)}50%{opacity:1;transform:scale(1.12)}}
+#list,#main{animation:nc-panel-in .2s ease-out both}
+#list .chat-row{animation:nc-row-in .2s ease-out both}
+#list .chat-row:nth-child(2){animation-delay:.015s}#list .chat-row:nth-child(3){animation-delay:.03s}#list .chat-row:nth-child(4){animation-delay:.045s}#list .chat-row:nth-child(5){animation-delay:.06s}
+#msgs .m.fresh{animation:nc-message-in .24s cubic-bezier(.2,.8,.2,1) both!important}
+button:active{animation:nc-button-tap .18s ease-out}
+#msgs{padding:18px clamp(10px,2.2vw,30px)!important}
+#msgs .m{max-width:min(82%,620px);transition:background .16s ease,transform .16s ease}
+#msgs .m:hover{filter:brightness(1.045)}
+#list .it{min-height:60px;padding:7px 12px;gap:10px}
+#list .chat-row>.av{width:44px!important;height:44px!important;min-width:44px}
+#list .chat-row-info{min-width:0}
+#list .chat-name{font-size:14px}
+#list .chat-preview{font-size:13px}
+#list .lh{padding:11px 14px 8px}
+.body{gap:0!important}
+#list{border-right:1px solid var(--tg-line)!important}
+#main{border-left:0!important}
+/* Compact profile form and onboarding */
+.auth-card{position:relative;overflow:hidden}
+.auth-logo{margin:0 0 18px;text-align:center;font-size:27px!important;font-weight:800;letter-spacing:-.7px}
+.auth-logo b{color:#58aaf5!important}
+.auth-step{display:flex;align-items:center;gap:12px;margin:0 0 18px;color:#8da2b5;font-size:10px;font-weight:750;letter-spacing:1.2px}
+.auth-step i{height:3px;flex:1;background:#2b3947;border-radius:9px;overflow:hidden}
+.auth-step i b{display:block;width:50%;height:100%;background:#3390ec;border-radius:9px}
+.auth-mark{width:58px;height:58px;margin:0 auto 15px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(145deg,#58aaf5,#2677c8);font-size:29px;font-weight:800;color:white;box-shadow:0 8px 26px #2685d044}
+.email-auth h1{margin:0 0 7px;text-align:center;font-size:23px;letter-spacing:-.5px}
+.email-auth .auth-copy{margin:0 0 20px;text-align:center;color:#91a1af;font-size:13px;line-height:1.5}
+.auth-label{display:block;margin:0 0 6px;color:#aab8c5;font-size:12px;font-weight:650}
+.email-auth input,.email-auth textarea{width:100%;height:46px;padding:11px 13px;margin:0 0 13px;border:1px solid #344454;border-radius:10px;background:#0e1620;font-size:15px;box-shadow:none}
+.email-auth textarea{height:auto;min-height:82px;resize:vertical}
+.email-auth input:focus,.email-auth textarea:focus{border-color:#3390ec;box-shadow:0 0 0 2px #3390ec22}
+.email-auth .auth-submit{width:100%;height:47px;margin-top:3px;border:0;border-radius:10px;background:#3390ec;color:#fff;font-size:15px;font-weight:650;box-shadow:none;animation:none}
+.email-auth .auth-submit:active{background:#287fcf}
+.email-auth .auth-foot{margin:14px 0 0;color:#8293a2;font-size:12px;text-align:center}
+.email-auth .auth-back{padding:0 3px;color:#66b4f5;background:none;border:0;box-shadow:none;font-weight:650}
+.auth-privacy{padding-top:12px;border-top:1px solid #263441}
+.onboard-avatar{display:flex;justify-content:center;margin:2px auto 10px}
+.onboard-avatar .av{width:104px!important;height:104px!important;border:3px solid #33495b;box-shadow:0 5px 24px #0005}
+.auth-avatar-pick{display:block;margin:0 auto 18px;padding:7px 12px;border:0;background:#22384b;color:#8fcaff;font-size:12px;box-shadow:none}
+.email-auth .auth-session-note{margin:0 0 12px}
+#ov:has(.call-screen) .call-screen:before{animation:nc-call-pulse 3s ease-in-out infinite alternate}
+@keyframes nc-call-pulse{to{transform:translateX(-50%) scale(1.08);opacity:.65}}
+@media(max-width:820px){
+ #msgs{padding:13px 9px!important}
+ #list .it{min-height:57px;margin:0;padding:6px 11px}
+ #list .chat-row>.av{width:42px!important;height:42px!important;min-width:42px}
+ .email-auth{padding:24px 21px!important}
+}
+@media(prefers-reduced-motion:reduce){#app:not([hidden]),#list,#main,#list .chat-row,#msgs .m.fresh,button:active{animation:none!important}}
+.na #app:not([hidden]),.na #list,.na #main,.na #list .chat-row,.na #msgs .m.fresh,.na button:active{animation:none!important}
 
 </style>
 </head>
@@ -998,7 +1057,7 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 /* Для мобильного/десктопного приложения с локальными файлами задайте window.NEXT_SERVER="https://ваш-сервер" до этого скрипта */
 const BASE=window.NEXT_SERVER||"",CID=Math.random().toString(36).slice(2);
 let D;try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
-D=D||{};D.users=D.users||[];D.chats=D.chats||[];D.notifs=D.notifs||[];D.sched=D.sched||[];D.me=D.me||null;D.token=D.token||null;D.set=D.set||{acc:"#2d9bff",sound:true,toast:true,anim:true};
+D=D||{};D.users=D.users||[];D.chats=D.chats||[];D.notifs=D.notifs||[];D.sched=D.sched||[];D.me=D.me||null;D.token=D.token||null;D.set=D.set||{acc:"#2d9bff",sound:true,toast:true,anim:true};if(typeof D.set.anim!=="boolean")D.set.anim=true;
 let ptm=null;const persistNow=()=>{clearTimeout(ptm);ptm=null;try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}};const persist=()=>{if(!ptm)ptm=setTimeout(persistNow,500)};addEventListener("pagehide",persistNow);addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")persistNow()});
 const user=i=>D.users.find(u=>u.id===i),me=()=>user(D.me),chat=i=>D.chats.find(c=>c.id===i);
 const meta=c=>{const{msgs,pinned,muted,arch,un,...m}=c;return m}; /* pinned/muted/arch/un — только локально, у каждого свои */
@@ -1082,19 +1141,37 @@ let androidUpdateInfo=null,forceAndroidUpdate=false,dismissedAndroidVersion="",a
 const closeM=()=>{if(forceAndroidUpdate&&androidUpdateInfo)return;if(S.inc||S.cl)return;$("#ov").hidden=true;$("#ov").innerHTML=""};
 function readImg(f,max,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.8))};im.src=r.result};r.readAsDataURL(f)}
 function applyTheme(){document.documentElement.style.setProperty("--acc",D.set.acc);document.documentElement.classList.toggle("na",!D.set.anim)}
-/* ---- Классическая авторизация: логин + пароль ---- */
-let authMode="login";
+/* ---- Классическая авторизация: логин + пароль, затем профиль ---- */
+let authMode="login",onboardAvatar="";
 function renderAuth(){
  const a=$("#auth");a.hidden=false;$("#app").hidden=true;
  const note=D.sessionMessage?`<div class="auth-session-note">${esc(D.sessionMessage)}</div>`:"";
- const isReg=authMode==="register";
- const content=`<div class="email-mark">➤</div><h1>${isReg?"Создать аккаунт":"Вход в NEXT CHAT"}</h1><p class="auth-copy">${isReg?"Придумайте уникальный логин и пароль. После входа сможете заполнить профиль.":"Введите свой логин и пароль для входа."}</p>
- <input id="alogin" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Логин (латиница, цифры, _)">
- <input id="apw" type="password" minlength="6" autocomplete="${isReg?"new-password":"current-password"}" placeholder="Пароль (не менее 6 символов)">
- <button class="pri" data-a="authSubmit">${isReg?"Зарегистрироваться":"Войти"}</button>
- <p class="auth-foot">${isReg?"Уже есть аккаунт?":"Впервые в NEXT CHAT?"} <button class="auth-back" data-a="authToggle">${isReg?"Войти":"Создать аккаунт"}</button></p>`;
- a.innerHTML=`<div class="email-auth"><div class="logo" style="text-align:center;font-size:31px">➤ NEXT <b>CHAT</b></div>${note}${content}<div class="err" id="ae" role="alert" aria-live="polite"></div><p class="auth-foot">Логин и пароль нужны для повторного входа. Не сообщайте пароль другим.</p></div>`;
- setTimeout(()=>$("#alogin")?.focus(),40);
+ let content="";
+ if(authMode==="profile"){
+  content=`<div class="auth-step"><span>ШАГ 2 ИЗ 2</span><i><b></b></i></div>
+   <div class="onboard-avatar" id="onboardAvatar">${av({name:"N",avatar:onboardAvatar},104)}</div>
+   <button class="auth-avatar-pick" data-a="onboardPick">＋ Добавить фотографию</button>
+   <h1>Настроим профиль</h1><p class="auth-copy">Укажите, как вас будут видеть друзья. Эти данные можно изменить позже.</p>
+   <label class="auth-label" for="onboardName">Имя и фамилия</label>
+   <input id="onboardName" maxlength="40" autocomplete="name" placeholder="Например, Алексей Иванов">
+   <label class="auth-label" for="onboardAbout">О себе</label>
+   <textarea id="onboardAbout" rows="3" maxlength="300" placeholder="Пара слов о себе (необязательно)"></textarea>
+   <button class="pri auth-submit" data-a="finishProfile">Готово</button>
+   <p class="auth-foot">Логин и пароль уже сохранены. Профиль можно будет редактировать в настройках.</p>`;
+ }else{
+  const isReg=authMode==="register";
+  content=`<div class="auth-step"><span>ШАГ 1 ИЗ 2</span><i><b></b></i></div>
+   <div class="auth-mark">N</div><h1>${isReg?"Создать аккаунт":"Вход в NEXT CHAT"}</h1>
+   <p class="auth-copy">${isReg?"Сначала придумайте логин и пароль. Затем настроим имя, аватар и профиль.":"Введите свой логин и пароль, чтобы открыть переписки."}</p>
+   <label class="auth-label" for="alogin">Логин</label>
+   <input id="alogin" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Латиница, цифры и _">
+   <label class="auth-label" for="apw">Пароль</label>
+   <input id="apw" type="password" minlength="6" maxlength="128" autocomplete="${isReg?"new-password":"current-password"}" placeholder="Не менее 6 символов">
+   <button class="pri auth-submit" data-a="authSubmit">${isReg?"Продолжить":"Войти"}</button>
+   <p class="auth-foot">${isReg?"Уже есть аккаунт?":"Впервые в NEXT CHAT?"} <button class="auth-back" data-a="authToggle">${isReg?"Войти":"Создать аккаунт"}</button></p>`;
+ }
+ a.innerHTML=`<div class="email-auth auth-card">${authMode==="profile"?`<div class="logo auth-logo">NEXT <b>CHAT</b></div>`:`<div class="logo auth-logo">NEXT <b>CHAT</b></div>`}${note}${content}<div class="err" id="ae" role="alert" aria-live="polite"></div>${authMode==="profile"?"":'<p class="auth-foot auth-privacy">Ваш аккаунт и переписки доступны только после входа по вашему логину и паролю.</p>'}</div>`;
+ if(authMode==="profile")setTimeout(()=>$("#onboardName")?.focus(),40);else setTimeout(()=>$("#alogin")?.focus(),40);
 }
 /* ---- Рендер приложения ---- */
 function renderApp(){$("#auth").hidden=true;$("#app").hidden=false;applyTheme();renderTop();renderNav();renderList();renderMain();renderSide()}
@@ -1126,7 +1203,7 @@ let rec=null;
 function pollH(m){const p=m.poll,n=p.o.reduce((a,o)=>a+o.v.length,0);return`<div class="poll"><b>📊 ${esc(p.q)}</b>${p.o.map((o,k)=>`<div class="po ${o.v.includes(D.me)?"on":""}" data-a="vote" data-i="${m.id}|${k}"><span class="bar" style="width:${n?o.v.length/n*100:0}%"></span><span>${esc(o.t)}</span><span>${o.v.length}</span></div>`).join("")}<div class="mut sm">Голосов: ${n}</div></div>`}
 function fldH(na){return`<div class="fl">${[["all","Все"],["dm","Личные"],["grp","Группы"],["ch","Каналы"],["new","Новые"]].map(([k,l])=>`<button class="${(S.fld||"all")===k?"on":""}" data-a="fld" data-i="${k}">${l}</button>`).join("")}</div>${S.arch?`<div class="it" data-a="arch0">⬅ Назад из архива</div>`:na?`<div class="it" data-a="arch1">📦 Архив <span class="un">${na}</span></div>`:""}`}
 function showRec(){const r=$("#rb");if(!r)return;if(rec){r.hidden=false;r.innerHTML=`<span class="recdot">●</span><b id="rt">0:00</b><span class="rl" id="rl"></span><span style="display:flex;gap:8px"><button class="ic" data-a="miccancel" title="Отмена">🗑</button><button class="pri ic" data-a="mic" title="Отправить">➤</button></span>`}else showRb()}
-function callScreen(u,status,incoming=false){return `<section class="call-screen" aria-label="Звонок"><div class="call-garland" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="call-top"><span class="call-brand">NEXT <b>CHAT</b></span><span class="call-secure">● Защищённый звонок</span></div><div class="call-person">${av(u,152)}<h1>${esc(u.name||"Пользователь")}</h1><p class="call-status" id="ct">${status}</p></div><div class="call-actions">${incoming?`<button class="call-control answer" data-a="cacc" aria-label="Ответить"><span>☎</span><small>Ответить</small></button><button class="call-control end" data-a="cdec" aria-label="Отклонить"><span>✕</span><small>Отклонить</small></button>`:`<button class="call-control" data-a="cmute" aria-label="Выключить микрофон"><span id="callMuteIcon">🎙</span><small>Микрофон</small></button><button class="call-control" data-a="cspeaker" aria-label="Громкая связь"><span id="callSpeakerIcon">🔊</span><small>Динамик</small></button><button class="call-control unavailable" data-a="ccamera" aria-label="Камера"><span>▣</span><small>Камера</small></button><button class="call-control end" data-a="cend" aria-label="Завершить звонок"><span>☎</span><small>Завершить</small></button>`}</div><p class="call-foot">${incoming?"Проведите разговор после ответа":"Нажмите красную кнопку, чтобы завершить разговор"}</p></section>`}
+function callScreen(u,status,incoming=false){return `<section class="call-screen" aria-label="Звонок"><div class="call-top"><span class="call-brand">NEXT <b>CHAT</b></span><span class="call-secure">Аудиозвонок</span></div><div class="call-person">${av(u,152)}<h1>${esc(u.name||"Пользователь")}</h1><p class="call-status" id="ct">${status}</p></div><div class="call-actions">${incoming?`<button class="call-control answer" data-a="cacc" aria-label="Ответить"><span>☎</span><small>Ответить</small></button><button class="call-control end" data-a="cdec" aria-label="Отклонить"><span>✕</span><small>Отклонить</small></button>`:`<button class="call-control" data-a="cmute" aria-label="Выключить микрофон"><span id="callMuteIcon">🎙</span><small>Микрофон</small></button><button class="call-control" data-a="cspeaker" aria-label="Громкая связь"><span id="callSpeakerIcon">🔊</span><small>Динамик</small></button><button class="call-control unavailable" data-a="ccamera" aria-label="Камера"><span>▣</span><small>Камера</small></button><button class="call-control end" data-a="cend" aria-label="Завершить звонок"><span>☎</span><small>Завершить</small></button>`}</div><p class="call-foot">${incoming?"Проведите разговор после ответа":"Нажмите красную кнопку, чтобы завершить разговор"}</p></section>`}
 function callUI(st){const k=S.cl;if(!k)return;const s=k.t0?(Date.now()-k.t0)/1000|0:0,t=st||(k.t0?Math.floor(s/60)+":"+String(s%60).padStart(2,"0"):"Вызов…");if($("#ct"))$("#ct").textContent=t;else modal(callScreen(other(k.c),t,false))}
 function incomingCallUI(c,u){modal(callScreen(u,"Входящий звонок…",true));beep()}
 setInterval(()=>{if(rec){const s=(Date.now()-rec.t0)/1000|0,e=$("#rt");if(e)e.textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");if(s>=120)A.mic()}if(S.cl&&S.cl.t0)callUI();ringSync();const now=Date.now();(D.sched||[]).filter(s=>s.at<=now).forEach(async s=>{D.sched=D.sched.filter(x=>x!==s);const c=chat(s.cid);if(D.me&&c&&c.members.includes(D.me)){await Server.send(s.cid,s.t);renderList();if(S.active===s.cid)renderMsgs()}})},500);
@@ -1163,8 +1240,10 @@ Server.on(({cid,m})=>{if(D.me===null)return;{const e=$("#sub"),c0=chat(cid);if(e
  renderTop();renderList();renderSide();if(inChat)renderMsgs()});
 /* ---- Действия ---- */
 const A={
- async authSubmit(){const login=String($("#alogin")?.value||"").trim().toLowerCase(),pw=String($("#apw")?.value||"");const err=$("#ae");if(!/^[a-z0-9_]{3,24}$/.test(login)){if(err)err.textContent="Логин: 3–24 символа, только латиница, цифры и _";return}if(pw.length<6){if(err)err.textContent="Пароль должен содержать не менее 6 символов.";return}const btn=document.querySelector('[data-a="authSubmit"]');if(btn)btn.disabled=true;try{if(authMode==="register")await Server.register(login,login,pw);else await Server.login(login,pw);migrate();S.view="chats";S.active=null;renderApp()}catch(e){if(err)err.textContent=String(e);if(btn)btn.disabled=false}},
+ async authSubmit(){const login=String($("#alogin")?.value||"").trim().toLowerCase(),pw=String($("#apw")?.value||"");const err=$("#ae");if(!/^[a-z0-9_]{3,24}$/.test(login)){if(err)err.textContent="Логин: 3–24 символа, только латиница, цифры и _";return}if(pw.length<6||pw.length>128){if(err)err.textContent="Пароль должен содержать от 6 до 128 символов.";return}const btn=document.querySelector('[data-a="authSubmit"]');if(btn)btn.disabled=true;try{if(authMode==="register"){await Server.register(login,login,pw);authMode="profile";onboardAvatar="";renderAuth();return}else{await Server.login(login,pw);migrate();S.view="chats";S.active=null;renderApp()}}catch(e){if(err)err.textContent=String(e);if(btn)btn.disabled=false}},
  authToggle(){authMode=authMode==="login"?"register":"login";renderAuth()},
+ onboardPick(){const f=$("#file");f.dataset.mode="onboard";f.accept="image/*";f.click()},
+ finishProfile(){const name=String($("#onboardName")?.value||"").trim(),about=String($("#onboardAbout")?.value||"").trim(),err=$("#ae");if(name.length<2){if(err)err.textContent="Введите имя и фамилию (не менее 2 символов).";return}const u=me();if(!u)return;u.name=name;u.status="В сети";u.about=about;u.avatar=onboardAvatar||"";save();migrate();authMode="login";S.view="chats";S.active=null;renderApp();toast("Профиль создан. Добро пожаловать в NEXT CHAT!")},
  credentials(){const u=me();modal(`<h3>Логин и пароль</h3><p class="mut sm">Задайте данные для следующего входа. Текущий аккаунт, профиль и переписки сохранятся.</p><label class="mut sm">Логин</label><input id="credLogin" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(u.login||"")}" placeholder="Логин (латиница, цифры, _)"><label class="mut sm">Новый пароль</label><input id="credPw" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="Не менее 6 символов"><div id="credErr" class="err"></div><button class="pri" data-a="saveCredentials">Сохранить</button><button data-a="closem">Отмена</button>`)},
  async saveCredentials(){const login=String($("#credLogin")?.value||"").trim().toLowerCase(),pw=String($("#credPw")?.value||"");const err=$("#credErr");if(!/^[a-z0-9_]{3,24}$/.test(login)){if(err)err.textContent="Логин: 3–24 символа, только латиница, цифры и _";return}if(pw.length<6||pw.length>128){if(err)err.textContent="Пароль должен содержать от 6 до 128 символов.";return}const btn=document.querySelector('[data-a="saveCredentials"]');if(btn)btn.disabled=true;try{const result=await api("POST","/api/account/credentials",{login,pw});if(result.me){const i=D.users.findIndex(u=>u.id===D.me);if(i>=0)D.users[i]=result.me;else D.users.push(result.me);persist();closeM();renderMain();toast("Логин и пароль сохранены")}}catch(e){if(err)err.textContent=String(e);if(btn)btn.disabled=false}},
  nav(i){S.view=i;$("#app").dataset.m=["profile","settings"].includes(i)?"main":"list";$("#np").hidden=true;renderNav();renderList();renderMain()},
@@ -1244,7 +1323,7 @@ react(i){const[k,e]=i.split("|"),m=chat(S.active).msgs.find(x=>x.id===k);m.rx=m.
  vplay(i){const c=chat(S.active),m=c&&c.msgs.find(x=>x.id===i);if(!m||!m.aud)return;if(vpId===i){VA.paused?VA.play():VA.pause();return}VA.pause();vpId=i;VA.src=m.aud;VA.play().catch(()=>toast("Не удалось воспроизвести"));vpSync()},
  vseek(i,t,e){if(vpId!==i||!isFinite(VA.duration)||!VA.duration)return A.vplay(i);const r=t.getBoundingClientRect();VA.currentTime=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*VA.duration},
  logout(){A.logoutNow()},
- logoutNow(){D.me=null;D.token=null;D.sessionMessage="";D.users=[];D.chats=[];D.notifs=[];try{ws&&ws.close()}catch(e){}ws=null;persist();renderAuth()}};
+ logoutNow(){D.me=null;D.token=null;D.sessionMessage="";authMode="login";onboardAvatar="";D.users=[];D.chats=[];D.notifs=[];try{ws&&ws.close()}catch(e){}ws=null;persist();renderAuth()}};
 // Контекстное меню сообщения: долгое нажатие на телефоне, правая кнопка на ПК.
 let holdTimer=null, holdTarget=null, suppressMsgClick=false;
 const clearHold=()=>{if(holdTimer)clearTimeout(holdTimer);holdTimer=null;holdTarget=null};
@@ -1333,9 +1412,10 @@ document.addEventListener("click",e=>{
  if(suppressMsgClick){suppressMsgClick=false;return;}
  const t=e.target.closest("[data-a]");if(t){A[t.dataset.a]?.(t.dataset.i,t,e);return}
  if(!e.target.closest("#np,.hb"))$("#np").hidden=true;if(!e.target.closest(".sw"))$("#res").hidden=true;if(e.target.id==="ov")closeM()});
-document.addEventListener("keydown",e=>{if(e.key==="Enter"){if(e.target.id==="mi")A.send();if(e.target.id==="alogin"||e.target.id==="apw")A.authSubmit()}if(e.key==="Escape")closeM()});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"){if(e.target.id==="mi")A.send();if(e.target.id==="alogin"||e.target.id==="apw")A.authSubmit();if(e.target.id==="onboardName")A.finishProfile()}if(e.key==="Escape")closeM()});
 $("#file").addEventListener("change",e=>{const f=e.target.files[0],m=e.target.dataset.mode;e.target.value="";e.target.dataset.mode="";if(!f)return;
  if(m==="doc"){upFile(f);return}
+ if(m==="onboard"){readImg(f,256,d=>{onboardAvatar=d;const p=$("#onboardAvatar");if(p)p.innerHTML=av({name:$("#onboardName")?.value||"N",avatar:d},104)});return}
  if(m==="av")readImg(f,256,d=>{me().avatar=d;save();renderApp()});
  else readImg(f,900,async d=>{await Server.send(S.active,"",d);renderMsgs();renderList()})});
 async function doSearch(){const q=$("#q").value,r=$("#res");if(!q.trim()){r.hidden=true;return}const L=await Server.search(q);r.hidden=false;
